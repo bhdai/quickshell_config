@@ -1,7 +1,7 @@
 .pragma library
 
-// `battery` is a 0..1 fraction, as BluetoothDevice reports it. Returns "" for an
-// unpaired device: the caller decides whether an empty line is hidden or reserved.
+// `battery` is a 0..1 fraction. Returns "" for an unpaired device: the caller decides whether
+// an empty line is hidden or reserved.
 function deviceStatusLine({ paired, connected, pairing, batteryAvailable, battery }) {
     if (pairing)
         return "Pairing…";
@@ -33,7 +33,7 @@ function deviceSymbol(iconName) {
     return "bluetooth-active-symbolic";
 }
 
-// The same icon names as `deviceSymbol`, read out for the device subpage's "Device type" row.
+// Matches the same substrings as `deviceSymbol`, so the label agrees with the icon.
 function deviceTypeLabel(iconName) {
     const name = iconName ?? "";
     if (name.includes("headset"))
@@ -51,8 +51,7 @@ function deviceTypeLabel(iconName) {
     return "Other";
 }
 
-// The battery on its own, for the subpage row that already carries a "Battery" label. "" when
-// the device reports none, which is also the caller's cue to hide the row.
+// "" when the device reports no battery, which is the caller's cue to hide the row.
 function batteryLabel({ batteryAvailable, battery }) {
     if (!batteryAvailable)
         return "";

@@ -9,9 +9,9 @@ import "notification_retention.js" as Retention
 import "notification_body.js" as Body
 
 /**
- * Provides extra features not in Quickshell.Services.Notifications:
+ * Adds to Quickshell.Services.Notifications:
  *  - Persistent storage, bounded by notification_retention.js
- *  - Popup notifications, with timeout
+ *  - Popups with a timeout
  *  - The `transient` hint: such a notification is never stored, leaves the list once its popup
  *    closes, and is dropped outright while silent
  */
@@ -128,9 +128,8 @@ Singleton {
         return JSON.stringify(Retention.persistable(list).map(notif => notifToJSON(notif)), null, 2);
     }
 
-    // Drops what has aged or been pushed out of history, dismissing any the server still tracks
-    // so their senders hear they are gone. Returns whether anything was dropped; the caller
-    // writes the file.
+    // Dismisses what it drops, so that senders hear their notifications are gone. Returns whether
+    // anything was dropped; the caller writes the file.
     function prune(): bool {
         const kept = Retention.retain(root.list, Date.now());
         if (kept.length === root.list.length)
@@ -140,8 +139,7 @@ Singleton {
         return true;
     }
 
-    // Opening the control center is when the list is read, so a session that receives nothing
-    // for a day still sees its history trimmed.
+    // Also pruned on open, because otherwise only a new notification trims the history.
     onControlCenterOpenChanged: {
         if (controlCenterOpen && prune())
             notifFileView.setText(stringifyList(root.list));
@@ -198,8 +196,8 @@ Singleton {
         Notif {}
     }
 
-    // Quickshell's notification IDs starts at 1 on each run, while saved notifications
-    // can already contain higher IDs. This is for avoiding id collisions
+    // Quickshell's notification ids start at 1 on each run, while saved notifications can already
+    // hold higher ones. Adding this offset avoids collisions.
     property int idOffset
     signal initDone
     signal notify(notification: var)
@@ -234,7 +232,6 @@ Singleton {
             root.list = [newNotifObject, ...root.list];
             root.prune();
 
-            // Popup
             if (!root.popupInhibited) {
                 newNotifObject.popup = true;
                 if (notification.expireTimeout != 0) {
@@ -243,7 +240,6 @@ Singleton {
             }
 
             root.notify(newNotifObject);
-            // console.log(notifToString(newNotifObject));
             notifFileView.setText(stringifyList(root.list));
         }
     }
@@ -330,7 +326,7 @@ Singleton {
             root.list = (entries ?? []).map(notif => {
                 return notifComponent.createObject(root, {
                     "notificationId": notif.notificationId,
-                    "actions": [] // Notification actions are meaningless if they're not tracked by the server or the sender is dead
+                    "actions": [] // Actions only work while the server tracks the notification.
                     ,
                     "appIcon": notif.appIcon,
                     "appName": notif.appName,
@@ -344,7 +340,6 @@ Singleton {
             });
             for (const notif of replaced)
                 notif.destroy();
-            // Find largest notificationId
             let maxId = 0;
             root.list.forEach(notif => {
                 maxId = Math.max(maxId, notif.notificationId);

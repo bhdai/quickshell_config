@@ -13,8 +13,8 @@ const card = read(dashboardDir, "DashboardCard.qml");
 const dashboard = read(dashboardDir, "Dashboard.qml");
 const tabBar = read(dashboardDir, "DashTabBar.qml");
 
-// Two enumerators of the same directory would eventually disagree about what is in it and in
-// what order, and the grid and IPC cycling would then be picking from different lists.
+// Two enumerators of one directory could disagree on content or order, and the grid and IPC
+// cycling would then use different lists.
 test("the grid views the service's library rather than enumerating its own", () => {
     assert.match(pane, /model: Wallpaper\.libraryModel/);
     assert.equal(blocks(pane, "FolderListModel").length, 0, "the picker builds its own enumerator");
@@ -37,8 +37,8 @@ test("the cell is fixed at the metrics, so a sparse library does not stretch it"
     assert.match(tile, /height: Metrics\.CELL_H/);
 });
 
-// Bounding both dimensions is what keeps sixteen 5K JPEGs from costing sixteen full-size
-// textures; asynchronous is what keeps their decode off the frame that opened the tab.
+// Bounding both dimensions avoids full-size textures for every visible wallpaper, and
+// asynchronous decoding keeps them off the frame that opens the tab.
 test("thumbnails decode asynchronously into a bounded texture, clipped by the shared primitive", () => {
     const [image] = blocks(tile, "Image");
 
@@ -67,7 +67,7 @@ test("a click focuses the tile and applies through the one service mutation IPC 
     assert.equal(tile.match(/Wallpaper\.set\(/g)?.length, 1,
         "an input method bypasses the shared activation path");
 
-    // Applying is the whole interaction: the popup stays open and nothing else is written.
+    // Applying leaves the popup open and writes nothing else.
     assert.doesNotMatch(tile, /isOpen|close\(\)|stateAdapter|writeAdapter/);
 });
 
@@ -93,8 +93,8 @@ test("tiles bind only the specified arrows and activation keys", () => {
         assert.doesNotMatch(keys, new RegExp(`Qt\\.Key_${key}\\b`), `added ${key}`);
 });
 
-// A tile that painted itself applied on click would lie for as long as the decode takes, and
-// keep lying if the decode fails.
+// A tile that showed itself as applied on click would be wrong until the decode finished, and
+// stay wrong if it failed.
 test("applied is the service's committed state and pending is visibly not it", () => {
     assert.match(tile, /property bool applied: .*Wallpaper\.wallpaper/);
     assert.match(tile, /property bool pending: .*Wallpaper\.pendingPath/);
@@ -118,7 +118,7 @@ test("focus and applied rings use the same tile bounds", () => {
     assert.match(focused, /radius: Appearance\.rounding\.small/);
 });
 
-// An applied wallpaper from outside the library has no cell, and #96 refuses to invent one.
+// An applied wallpaper from outside the library has no cell, and none is invented for it.
 test("nothing is drawn for a wallpaper the library does not contain", () => {
     assert.doesNotMatch(pane, /synthetic|banner|outsideLibrary/i);
     assert.doesNotMatch(tile, /synthetic|banner|outsideLibrary/i);
@@ -128,8 +128,7 @@ test("an empty library is one message naming the directory and what it accepts",
     const [message] = blocks(pane, "Text");
 
     assert.match(message, /Wallpaper\.library\b/);
-    // The filters the model actually applies, so the message cannot claim a format the
-    // library would then ignore.
+    // The filters the model applies, so the message cannot claim a format the library ignores.
     assert.match(message, /Wallpaper\.libraryModel\.nameFilters/);
 });
 
@@ -141,7 +140,6 @@ test("the dashboard has exactly the three destinations and routes each to a pane
     assert.match(routing, /case "dashboard":\s*return dashboardComponent;/);
     assert.match(routing, /case "wallpaper":\s*return wallpaperComponent;/);
     assert.match(routing, /case "performance":\s*return performanceComponent;/);
-    // Anything else is no pane at all rather than a stale one left standing.
     assert.match(routing, /return null;/);
     assert.match(loader, /active: transitionState\.requestedKeys\.includes\(segment\.destinationKey\)/);
     assert.match(loader, /sourceComponent: transitionState\.componentFor\(segment\.destinationKey\)/);

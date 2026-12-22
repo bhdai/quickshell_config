@@ -4,18 +4,14 @@ import qs.modules.common
 import qs.modules.common.functions
 
 /**
- * The wallpaper layer: the desktop's own image, under a strong blur and a neutral scrim.
+ * The desktop's wallpaper, blurred and darkened.
  *
- * Nothing in here can make the lock transparent. The surface below paints an opaque
- * themed colour and this draws on top of it, so a renamed file, a decode failure and an
- * image that has not finished loading all degrade to that themed solid surface. That is
- * also what makes loading the image asynchronously safe.
+ * Nothing here can make the lock transparent: the surface below paints an opaque colour, so a
+ * missing file, a decode failure or an unfinished load all fall back to that colour.
  */
 Item {
     id: root
 
-    // The surface supplies the live per-monitor choice. Keeping resolution outside this
-    // renderer prevents lock lifecycle from gaining wallpaper state or I/O.
     property url source
 
     Image {
@@ -26,17 +22,13 @@ Item {
         fillMode: Image.PreserveAspectCrop
         cache: false
 
-        // A multi-megabyte photo must not hold the lock off the screen: the decode runs
-        // off the render thread and is pinned to the output's size rather than the file's.
+        // Loading a large photo must not delay the lock.
         asynchronous: true
         sourceSize.width: root.width
         sourceSize.height: root.height
 
-        // Far past the prototype's ~14 px at 1600x900: the photo is texture behind the
-        // composition, not a picture with a clock on it. blurMax is the radius `blur` is a
-        // fraction of, and 64 is MultiEffect's ceiling for it — blurMultiplier is what
-        // reaches beyond that, by widening the sample offsets rather than by adding
-        // downscale levels, so pushing it much further trades the smoothness for blocking.
+        // 64 is MultiEffect's ceiling for blurMax. blurMultiplier reaches past it by widening the
+        // sample offsets, so raising it much further turns the blur blocky.
         layer.enabled: true
         layer.effect: MultiEffect {
             source: wallpaper
@@ -48,8 +40,8 @@ Item {
         }
     }
 
-    // Neutral black with no matugen tint. The palette is generated *from* this image, so
-    // tinting the scrim toward the palette would recolour the photo toward itself.
+    // Untinted, because the palette is generated from this image and a tint would push the photo toward
+    // its own colours.
     Rectangle {
         anchors.fill: parent
         color: ColorUtils.transparentize(Appearance.m3colors.m3scrim, 0.7)

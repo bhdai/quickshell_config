@@ -2,14 +2,13 @@ import QtQuick
 import "weather_tile_geometry.js" as TileGeometry
 
 /**
- * The humidity tile's water: the tile fills to the reading, and the top of the fill is the
- * Material 3 wave motif. Sized to the whole tile, so `cornerRadius` has to be the tile's own
- * radius — the fill is clipped to it rather than inset away from it.
+ * The humidity tile's water, filled to the reading with a wavy top edge. It covers the whole
+ * tile and is clipped to it, so `cornerRadius` must be the tile's own radius.
  */
 Canvas {
     id: root
 
-    // Fill fraction measured up from the bottom. TileGeometry.waterLevel() maps a reading here.
+    // 0 to 1, measured up from the bottom. See TileGeometry.waterLevel().
     property real level: 0
     property real cornerRadius: 0
     property color color: "transparent"
@@ -27,8 +26,8 @@ Canvas {
 
     onPaint: {
         const ctx = getContext("2d");
-        // Clears the clip region as well as the path — it is set below on every pass and
-        // would otherwise intersect with itself across repaints.
+        // reset() also clears the clip region, which would otherwise intersect with itself
+        // across repaints.
         ctx.reset();
         ctx.clearRect(0, 0, width, height);
         if (root.level <= 0)

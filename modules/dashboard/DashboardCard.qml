@@ -3,9 +3,9 @@ import qs.modules.common
 import "dashboard_metrics.js" as Metrics
 
 /**
- * The Dashboard's clipped card and its destination track. A destination change first makes
- * the complete swept corridor resident, then moves the fixed-size pane segments and card on
- * the same clock. Only the selected pane survives a confirmed final settle.
+ * The dashboard's card and the horizontal track of destination panes inside it. On a tab change
+ * every pane between the old and new destination is loaded first, then the track and card
+ * animate together. Once they settle, only the selected pane stays loaded.
  */
 Rectangle {
     id: root
@@ -30,12 +30,12 @@ Rectangle {
         return resident;
     }
 
-    // The card is rebuilt on every open, so its first geometry is placement rather than a
-    // destination transition.
+    // The card is rebuilt on every open, so its first geometry must not animate.
     property bool placed: false
     signal tabSelected(string tab)
 
-    // The tab indicator needs the destination width before the card's Behavior starts moving.
+    // The width the card is heading for, which the tab indicator needs before the resize
+    // starts.
     readonly property real settledWidth: Metrics.cardWidth(Metrics.CANVAS[transitionState.destination].width)
 
     implicitWidth: root.settledWidth

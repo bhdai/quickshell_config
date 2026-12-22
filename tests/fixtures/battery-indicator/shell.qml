@@ -5,15 +5,9 @@ import qs.services
 
 /**
  * Builds the bar's battery indicator and its hover readout against the live Battery singleton.
- *
- * What this catches that the BatteryBody fixture cannot: that the indicator still supplies
- * every property the shared body now requires, and that the tooltip's content — which reads
- * chargeState and energyRate directly rather than through the body — still constructs. A
- * missing required property is a load-time failure, so reaching the log line at all is most of
- * the assertion.
- *
- * A FloatingWindow rather than the bar itself: a layer surface cannot be built with no Wayland
- * session to build it on.
+ * A missing required property is a load-time failure, so reaching the log line is most of the
+ * assertion. A FloatingWindow stands in for the bar because a layer surface cannot be built
+ * without a Wayland session.
  */
 ShellRoot {
     FloatingWindow {

@@ -1,6 +1,5 @@
 pragma Singleton
 
-// import qs
 import Quickshell
 import Quickshell.Services.UPower
 import QtQuick
@@ -11,10 +10,9 @@ Singleton {
     property var chargeState: UPower.displayDevice.state
     property bool isCharging: chargeState == UPowerDeviceState.Charging
 
-    // Derived from the line-power supplies rather than from the battery's own state, because
-    // the battery reports plugged-in-not-charging inconsistently: a charge threshold parks it
-    // in PendingCharge, but a full battery on AC reports FullyCharged and some hardware reports
-    // Discharging at 0W while docked. All three are "the cable is in".
+    // Read from the line-power supplies because the battery's own state is inconsistent while
+    // plugged in but not charging: it can be PendingCharge at a charge threshold, FullyCharged, or
+    // Discharging at 0W on some hardware.
     property bool isPluggedIn: !UPower.onBattery
     property real percentage: UPower.displayDevice?.percentage ?? 1
     readonly property bool allowAutomaticSuspend: true
@@ -23,9 +21,8 @@ Singleton {
     property bool isCritical: available && (percentage <= 0.2)
     property bool isSuspending: available && (percentage <= 0.1)
 
-    // Gated on being unplugged rather than on not charging: a battery held below its start
-    // threshold is plugged in and idle, and warning about a charger that is already attached —
-    // or worse, suspending the machine — would be wrong.
+    // Gated on being unplugged rather than on not charging, because a battery held at its charge
+    // threshold is idle while plugged in and must not trigger a warning or a suspend.
     property bool isLowAndUnplugged: isLow && !isPluggedIn
     property bool isCriticalAndUnplugged: isCritical && !isPluggedIn
     property bool isSuspendingAndUnplugged: allowAutomaticSuspend && isSuspending && !isPluggedIn
@@ -34,19 +31,18 @@ Singleton {
     property real timeToEmpty: UPower.displayDevice.timeToEmpty
     property real timeToFull: UPower.displayDevice.timeToFull
 
-    // Battery health from UPower devices (returns 0 if not supported)
+    // In percent, or 0 when no battery reports a usable value.
     property real health: {
         for (let i = 0; i < UPower.devices.values.length; i++) {
             let device = UPower.devices.values[i];
             if (device.isLaptopBattery && device.healthSupported) {
                 let hp = device.healthPercentage;
-                // Normalize: if < 1, it's a fraction (0-1); multiply by 100
-                // If 0, return small value to indicate unknown but supported
+                // A value below 1 is taken to be a fraction rather than a percentage.
                 if (hp <= 0) return 0;
                 return hp < 1 ? hp * 100 : hp;
             }
         }
-        return 0; // No health-supported battery found
+        return 0;
     }
 
     onIsLowAndUnpluggedChanged: {

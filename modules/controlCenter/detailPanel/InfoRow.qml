@@ -3,13 +3,8 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A read-only row in a detail subpage's CardGroup: label on the left, value on the right.
- *
- * A Rectangle rather than a wrapper so a CardGroup can shape its corners directly — the group
- * requires the four per-corner radius properties, which a Rectangle has natively.
- *
- * Both texts fill, so a long value (an IPv6 address, a MAC) takes the width it needs and elides
- * only once the row genuinely runs out, rather than overflowing the card.
+ * A read-only row in a detail subpage's CardGroup. The root is a Rectangle because CardGroup
+ * sets the four per-corner radius properties on its children.
  */
 Rectangle {
     id: root

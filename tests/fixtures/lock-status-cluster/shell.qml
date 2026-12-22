@@ -4,14 +4,10 @@ import qs.modules.lock
 import qs.services
 
 /**
- * Constructs the status cluster with UPower unreachable, which is the case #67 calls out:
- * a machine that cannot answer "is there a battery" must still get a cluster, and the
- * network icon must still take width in it.
- *
- * The cluster sits in a window because QtQuick.Layouts only recomputes an implicit size on
- * a polish pass, and nothing polishes an item no window owns. Measured outside one it
- * reports its first guess whatever the layout later did, which would pass this test on a
- * cluster that lays out to nothing.
+ * Builds the status cluster with UPower unreachable: it must still appear, with the network
+ * icon taking width. It sits in a window because QtQuick.Layouts only recomputes an implicit
+ * size on a polish pass, and an item no window owns is never polished. Without one, a cluster
+ * that lays out to nothing would still pass.
  */
 ShellRoot {
     FloatingWindow {

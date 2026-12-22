@@ -10,11 +10,9 @@ import qs.modules.common.functions
 import "WallpaperLogic.js" as WallpaperLogic
 
 /**
- * Owns wallpaper state, library discovery, validation, persistence, and IPC.
- *
- * Path mutations return an accepted normalized path before asynchronous decoding finishes
- * and commit only when the newest candidate reaches Ready. Override deletion is immediate
- * and returns the resolved global fallback.
+ * Path mutations return the accepted normalized path before asynchronous decoding finishes, or ""
+ * when refused, and commit only when the newest candidate has decoded. Clearing a monitor's
+ * override is immediate and returns the global wallpaper it falls back to.
  */
 Singleton {
     id: root
@@ -39,7 +37,6 @@ Singleton {
     property string pendingMonitor: ""
     property string pendingPalettePath: ""
 
-    // Emitted only after the colour script has finished publishing a complete palette.
     signal paletteGenerated()
 
     function get(): string {

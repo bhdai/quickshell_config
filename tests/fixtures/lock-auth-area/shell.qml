@@ -3,13 +3,10 @@ import QtQuick
 import qs.modules.lock
 
 /**
- * Walks the password prompt through all six interaction states, which nothing else reaches:
- * the smoke run never raises a lock, and a locked-out account is not something a test can
- * arrange, so a QML error in the failure treatments would first surface behind a locked
- * screen on the day the user most needs to read the message under it.
- *
- * The prompt reads no singleton, so every state is set here as plain properties — no PAM,
- * no lock, and nothing that could unlock anything.
+ * Walks the password prompt through all six interaction states. The smoke run never raises a
+ * lock, so a QML error in a failure treatment would otherwise first appear on a locked screen.
+ * The prompt reads no singleton, so every state is set as plain properties with no PAM
+ * involved.
  */
 ShellRoot {
     FloatingWindow {

@@ -11,8 +11,8 @@ trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$test_dir/config/modules/dashboard" "$test_dir/config/services" \
     "$test_dir/library"
 
-# DashboardCard declares every destination component, so its offscreen config needs their
-# production import closure even though it starts directly on Performance.
+# DashboardCard declares every destination component, so it needs all their imports even though
+# this starts on Performance.
 ln -s "$repo_root/modules/common" "$test_dir/config/modules/common"
 ln -s "$repo_root/assets" "$test_dir/config/assets"
 for file in DashboardCard.qml DashTabBar.qml DashboardPane.qml CalendarCard.qml WeatherHeader.qml WeatherTiles.qml WeatherTile.qml HumidityWave.qml SunPath.qml WallpaperPane.qml WallpaperTile.qml PerformancePane.qml PerformanceCard.qml CpuCard.qml MemoryCard.qml NetworkCard.qml StorageCard.qml TimeseriesPlot.qml PlotKey.qml calendar_layout.js dashboard_metrics.js weather_tile_geometry.js timeseries_plot.js network_ceiling.js storage_gauge.js warning_state.js; do
@@ -21,15 +21,13 @@ done
 ln -s "$repo_root/services/Weather.qml" "$test_dir/config/services/Weather.qml"
 ln -s "$repo_root/services/weather_format.js" "$test_dir/config/services/weather_format.js"
 ln -s "$repo_root/services/Time.qml" "$test_dir/config/services/Time.qml"
-# Time.qml refreshes its clock off SystemSleep, so a config with one and not the other
-# throws on load rather than merely losing the refresh.
+# Time.qml throws on load without SystemSleep.
 ln -s "$repo_root/services/SystemSleep.qml" "$test_dir/config/services/SystemSleep.qml"
 ln -s "$repo_root/services/SystemSleepParse.js" "$test_dir/config/services/SystemSleepParse.js"
 ln -s "$repo_root/services/Wallpaper.qml" "$test_dir/config/services/Wallpaper.qml"
 ln -s "$repo_root/services/WallpaperLogic.js" "$test_dir/config/services/WallpaperLogic.js"
 ln -s "$repo_root/services/ResourceUsageParse.js" "$test_dir/config/services/ResourceUsageParse.js"
-# ResourceUsage is the only production seam replaced; every component that consumes it keeps
-# its normal `import qs.services` and the real formatting library.
+# The only production service replaced, so the readings are deterministic.
 ln -s "$fixture_dir/ResourceUsage.qml" "$test_dir/config/services/ResourceUsage.qml"
 ln -s "$fixture_dir/shell.qml" "$test_dir/config/shell.qml"
 

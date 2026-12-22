@@ -16,9 +16,8 @@ function lockQmlFiles() {
     return readdirSync(lockDir).filter(name => name.endsWith(".qml"));
 }
 
-// The guarantee is structural: the surface's own colour is an opaque themed backstop and
-// every image draws on top of it, so a missing, renamed or still-decoding wallpaper
-// degrades to a themed solid surface and no code path yields a transparent lock.
+// The surface's own colour is opaque and images draw on top of it, so a missing or
+// still-decoding wallpaper degrades to a solid colour and never to a transparent lock.
 test("the lock surface paints an opaque themed colour of its own", () => {
     assert.match(lockQml("LockSurface.qml"), /^\s*color: Appearance\.m3colors\.m3background$/m);
 });
@@ -29,8 +28,7 @@ test("the wallpaper is drawn on top of that colour, never as the surface colour"
     assert.doesNotMatch(background, /^\s*color: .*(source|wallpaper)/im);
 });
 
-// A 4 MB photo decoded synchronously at full resolution would hold the lock off the
-// screen for as long as the decode takes.
+// A large photo decoded synchronously at full resolution would delay the lock appearing.
 test("the wallpaper decodes asynchronously at screen size", () => {
     const [image] = blocks(lockQml("LockBackground.qml"), "Image");
     assert.match(image, /asynchronous: true/);
@@ -49,16 +47,15 @@ test("the wallpaper comes from one swappable property, with no discovery or conf
     assert.deepEqual(declarations.map(({ name }) => name), ["LockBackground.qml"]);
     assert.doesNotMatch(lockQml("LockBackground.qml"), /Directories|Pictures\/wall/);
 
-    // Comments stripped: renderer contracts may explain the boundary, but service I/O
-    // inside the lock module would violate it.
+    // Comments are stripped because they may name the service I/O that the code must not
+    // contain.
     for (const name of lockQmlFiles()) {
         const code = lockQml(name).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
         assert.doesNotMatch(code, /Process\s*\{|FileView\s*\{|\.conf/, `${name} discovers the wallpaper`);
     }
 });
 
-// One element that travels. Two copies cross-faded would read as a swap, and would also
-// mean two avatars loading the same file.
+// Two cross-faded copies would read as a swap and load the avatar twice.
 test("exactly one profile element exists in the surface", () => {
     const instantiations = lockQmlFiles()
         .filter(name => name !== "LockProfile.qml")
@@ -73,8 +70,7 @@ test("the avatar falls back to a themed symbol rather than a broken image", () =
     assert.match(profile, /"person"/);
 });
 
-// Reveal and dismiss are the same animation played in both directions, which is what
-// makes them the same pace by construction rather than by two matching literals.
+// Shared tokens keep reveal and dismiss at the same pace.
 test("every animation in the lock module is timed from an Appearance token", () => {
     const offenders = [];
 
@@ -89,11 +85,10 @@ test("every animation in the lock module is timed from an Appearance token", () 
     assert.deepEqual(offenders, []);
 });
 
-// The prompt is where an unlock would be worth smuggling in, so it is the one component with
-// no way to reach the lock at all: it is handed what to show and reports what the user did.
-// That is also what lets a test drive all six states with no PAM behind it.
+// The prompt has no way to reach the lock: it is given what to show and reports what the user
+// did. That also lets a test drive all six states without PAM.
 test("the password prompt reads no singleton", () => {
-    // Comments stripped: the file says what it does not reach, and saying so is not reaching.
+    // Comments are stripped because they may name what the code does not reach.
     const prompt = lockQml("LockAuthArea.qml").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
     assert.doesNotMatch(prompt, /^import qs\.services$/m);

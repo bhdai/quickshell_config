@@ -3,16 +3,10 @@ import QtQuick
 import qs.modules.controlCenter.notifications
 
 /**
- * Counts the notification rows a group actually builds, collapsed and expanded.
- *
- * A collapsed group shows three previews, but the expanded list is a sibling in the same
- * layout — and `visible: false` does not stop a Repeater from building its delegates. So a
- * group of forty built forty rows every time the control center opened, none of them ever
- * drawn, and the open cost grew with everything the notification store had ever kept.
- *
- * Counted rather than timed: the cost is one row's construction, which is a few hundred
- * microseconds on this machine and nothing on the next one. The row count is the same
- * everywhere.
+ * Counts the notification rows a group builds, collapsed and expanded. `visible: false` does
+ * not stop a Repeater from building its delegates, so a hidden expanded list would build a row
+ * per stored notification every time the control center opens. Rows are counted because timings
+ * vary by machine.
  */
 ShellRoot {
     FloatingWindow {
@@ -51,8 +45,7 @@ ShellRoot {
             count: notificationCount
         })
 
-        // Duck-typed rather than matched on the type name: QML stamps a generated suffix onto
-        // that, and it is not part of any contract.
+        // Duck-typed because QML adds a generated suffix to the type name.
         function isNotificationRow(item: QtObject): bool {
             return "notif" in item && "showExpandChevron" in item && "compact" in item;
         }
@@ -71,8 +64,8 @@ ShellRoot {
             group: window.group
         }
 
-        // On a timer rather than Component.onCompleted: quitting from there runs before the
-        // engine has anything connected to the quit signal, and the shell stays up.
+        // On a timer because Qt.quit() in Component.onCompleted runs before the engine has
+        // connected to the quit signal, and the shell stays up.
         Timer {
             interval: 1
             running: true

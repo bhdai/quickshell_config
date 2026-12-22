@@ -16,9 +16,9 @@ Item {
 
     property var artUrl: player?.trackArtUrl
     property string artDownloadLocation: Directories.coverArt
-    // Use MD5 hash as base filename - extension determined after download based on actual file content
+    // The download script appends the extension, which depends on the actual file content.
     property string artFileBase: Qt.md5(artUrl || "")
-    property string artFilePath: ""  // Set dynamically after download when extension is known
+    property string artFilePath: ""
     property color artDominantColor: ColorUtils.mix((colorQuantizer?.colors[0] ?? basePrimary), baseSecondaryContainer, 0.8) || baseSecondaryContainer
     property bool downloaded: false
     property real radius: 12
@@ -58,12 +58,11 @@ Item {
         }
     }
 
-    // timer to debounce art url changes and solve the property binding race condition
-    // this ensures that when we create the download command, all dependent properties
-    // like artFilePath have been updated to their new values
+    // Avoids duplicate downloads during rapid track changes, and lets properties that depend on
+    // artUrl update before the download command is built.
     Timer {
         id: artUrlDebouncer
-        interval: 200 // delay to prevent duplicate downloads during rapid track changes
+        interval: 200
         repeat: false
         onTriggered: {
             const rawUrl = playerController.artUrl;
@@ -81,15 +80,12 @@ Item {
         }
     }
 
-    // download album art when URL changes
     onArtUrlChanged: {
-        // immediately reset the downloaded state and file path
-        // this will clear the old album art from the ui and prevent "Cannot open" errors
+        // Clears the old art right away, which also prevents "Cannot open" errors.
         playerController.downloaded = false;
         playerController.artFilePath = "";
         coverArtDownloader.running = false;
 
-        // restart the timer
         artUrlDebouncer.restart();
     }
 
@@ -99,8 +95,8 @@ Item {
         stdout: SplitParser {
             onRead: data => {
                 const path = data.trim();
-                // A stopped download can still deliver the line it had already written, by
-                // which time the art on show is another track's.
+                // A stopped download can still deliver a line it had already written, after the track
+                // has changed.
                 if (path.startsWith(`${artDownloadLocation}/${artFileBase}.`)) {
                     playerController.artFilePath = path;
                     playerController.downloaded = true;
@@ -109,13 +105,12 @@ Item {
         }
 
         onExited: exitCode => {
-            // 143 is the script reporting that it was stopped for a newer track.
+            // 143 means the script was stopped for a newer track.
             if (exitCode !== 0 && exitCode !== 143)
                 console.warn("PlayerControl: Art download failed with exit code", exitCode);
         }
     }
 
-    // extract dominant color from album art
     ColorQuantizer {
         id: colorQuantizer
         source: playerController.downloaded ? Qt.resolvedUrl(artFilePath) : ""
@@ -123,13 +118,11 @@ Item {
         rescaleSize: 1
     }
 
-    // create adapted color scheme
     AdaptedMaterialScheme {
         id: blendedColors
         sourceColor: artDominantColor
     }
 
-    // update position timer
     Timer {
         running: playerController.player?.playbackState == MprisPlaybackState.Playing
         interval: 1000
@@ -137,7 +130,6 @@ Item {
         onTriggered: playerController.player.positionChanged()
     }
 
-    // format seconds to time string
     function formatTime(seconds) {
         if (!seconds || isNaN(seconds))
             return "0:00";
@@ -146,7 +138,6 @@ Item {
         return `${minutes}:${secs.toString().padStart(2, '0')}`;
     }
 
-    // clean title (remove prefixes in brackets/parentheses)
     function cleanTitle(title) {
         if (!title)
             return "Unknown Title";
@@ -170,7 +161,6 @@ Item {
             }
         }
 
-        // blurred album art background
         Image {
             id: blurredArt
             anchors.fill: parent
@@ -203,7 +193,6 @@ Item {
             anchors.margins: playerController.contentPadding
             spacing: 15
 
-            // album art
             Rectangle {
                 id: artBackground
                 Layout.fillHeight: true
@@ -237,12 +226,10 @@ Item {
                 }
             }
 
-            // info & controls
             ColumnLayout {
                 Layout.fillHeight: true
                 spacing: 2
 
-                // track title
                 Text {
                     id: trackTitle
                     textFormat: Text.PlainText
@@ -254,7 +241,6 @@ Item {
                     text: cleanTitle(playerController.player?.trackTitle) || "Untitled"
                 }
 
-                // track artist
                 Text {
                     id: trackArtist
                     textFormat: Text.PlainText
@@ -269,12 +255,10 @@ Item {
                     Layout.fillHeight: true
                 }
 
-                // controls section
                 Item {
                     Layout.fillWidth: true
                     implicitHeight: trackTime.implicitHeight + sliderRow.implicitHeight
 
-                    // time display
                     Text {
                         id: trackTime
                         anchors.bottom: sliderRow.top
@@ -286,7 +270,6 @@ Item {
                         elide: Text.ElideRight
                     }
 
-                    // play/pause button
                     RippleButton {
                         id: playPauseButton
                         anchors.right: parent.right
@@ -320,7 +303,6 @@ Item {
                         }
                     }
 
-                    // slider row with prev/next buttons
                     RowLayout {
                         id: sliderRow
                         anchors {
@@ -328,14 +310,12 @@ Item {
                             left: parent.left
                             right: parent.right
                         }
-                        // spacing: 2
 
                         TrackChangeButton {
                             iconName: "skip_previous"
                             onClicked: playerController.player?.previous()
                         }
 
-                        // progress slider or bar
                         Item {
                             id: progressBarContainer
                             Layout.fillWidth: true
@@ -371,7 +351,7 @@ Item {
                                 active: !(playerController.player?.canSeek ?? false)
                                 sourceComponent: StyledProgressBar {
                                     implicitHeight: valueBarHeight
-                                    wavy: playerController.player?.isPlaying// ?? false
+                                    wavy: playerController.player?.isPlaying
                                     highlightColor: blendedColors.colPrimary
                                     trackColor: blendedColors.colSecondaryContainer
                                     value: playerController.player?.position / playerController.player?.length

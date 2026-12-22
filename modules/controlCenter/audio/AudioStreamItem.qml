@@ -7,10 +7,7 @@ import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Pipewire
 
-/**
- * One app's playback stream: its name over a row of icon, volume slider and mute button.
- * `first` and `last` shape the corners, since the row cannot see its neighbours.
- */
+// `first` and `last` shape the corners, since the row cannot see its neighbours.
 Rectangle {
     id: root
 
@@ -42,8 +39,8 @@ Rectangle {
         }
         spacing: 0
 
-        // The name sits above the controls rather than beside the icon, so the icon, slider and
-        // mute button share one centre line. Indented to start where the slider starts.
+        // Above the controls rather than beside the icon, so that the icon, slider and mute button
+        // share one centre line.
         Text {
             Layout.fillWidth: true
             Layout.leftMargin: root.iconSize + root.rowSpacing

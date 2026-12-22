@@ -7,7 +7,7 @@ import QtQuick
 import Quickshell
 
 Singleton {
-    // XDG Dirs, with "file://"
+    // These keep the "file://" scheme.
     readonly property string home: StandardPaths.standardLocations(StandardPaths.HomeLocation)[0]
     readonly property string config: StandardPaths.standardLocations(StandardPaths.ConfigLocation)[0]
     readonly property string state: StandardPaths.standardLocations(StandardPaths.StateLocation)[0]
@@ -19,7 +19,7 @@ Singleton {
     readonly property string music: StandardPaths.standardLocations(StandardPaths.MusicLocation)[0]
     readonly property string videos: StandardPaths.standardLocations(StandardPaths.MoviesLocation)[0]
 
-    // Other dirs used by the shell, without "file://"
+    // These are plain paths without "file://".
     property string favicons: FileUtils.trimFileProtocol(`${Directories.cache}/media/favicons`)
     property string coverArt: FileUtils.trimFileProtocol(`${Directories.cache}/media/coverart`)
     property string latexOutput: FileUtils.trimFileProtocol(`${Directories.cache}/media/latex`)
@@ -30,10 +30,8 @@ Singleton {
     )
     property string cliphistDecode: FileUtils.trimFileProtocol(`/tmp/quickshell/media/cliphist`)
     property string screenshotTemp: "/tmp/quickshell/media/screenshot"
-    // Cleanup on init
     Component.onCompleted: {
         Quickshell.execDetached(["mkdir", "-p", `${favicons}`]);
-        // Smart cache cleanup: remove files older than 7 days, keep cache under 50MB
         Quickshell.execDetached(["bash", "-c", `
             mkdir -p '${coverArt}' || exit 0
             # Remove files not modified in 7 days

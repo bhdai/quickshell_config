@@ -147,8 +147,8 @@ Scope {
             NumberAnimation {
                 id: fadeAnimation
 
-                // A Behavior reaches opacity 1 but does not reliably deliver its child
-                // completion signal under Quickshell 0.3.0, stranding later targets.
+                // Animated directly because a Behavior does not reliably deliver its child animation's
+                // completion signal under Quickshell 0.3.0, which would strand later targets.
                 target: wallpaperWindow.incomingImage
                 property: "opacity"
                 from: 0

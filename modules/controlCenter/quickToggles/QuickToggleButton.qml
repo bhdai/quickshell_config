@@ -6,19 +6,16 @@ GroupButton {
     id: button
     property string buttonIcon
 
-    // The one toggled-foreground token for every quick toggle; subclasses that bring their
-    // own contentItem tint it with this rather than reaching for a raw m3colors entry.
+    // Subclasses that bring their own contentItem should colour it with this.
     readonly property color colForeground: toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
 
     baseWidth: 50
     baseHeight: 50
     clickedWidth: baseWidth + 8
     toggled: false
-    // ON is signalled by shape and fill alone — a reduced radius over the accent fill — while
-    // a press is transient: wider and rounder for as long as it is held, then back to base.
-    // The pressed radius is derived rather than taken from rounding.full, whose 9999 would
-    // animate through a long stretch of values the shape has already clamped away.
     buttonRadius: toggled ? Appearance.rounding.small : Appearance.rounding.large
+    // Derived rather than taken from rounding.full, whose 9999 would spend most of the animation
+    // on values that are already clamped.
     buttonRadiusPressed: baseHeight / 2
     bounce: true
 

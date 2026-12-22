@@ -7,27 +7,20 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-/**
- * LauncherSearch - Orchestrates search across apps, clipboard, emojis, and calculator
- */
 Singleton {
     id: root
 
-    // Search prefixes
     readonly property string prefixClipboard: ";"
     readonly property string prefixEmojis: ":"
     readonly property string prefixMath: "="
 
-    // Current search query
     property string query: ""
 
-    // Math calculation result
     property string mathResult: ""
 
-    // Most apps shown for a typed search
+    // Caps app results only; clipboard and emoji searches are not limited.
     readonly property int resultLimit: 20
 
-    // Debounce timer for math calculations
     Timer {
         id: mathTimer
         interval: 300
@@ -57,9 +50,7 @@ Singleton {
         }
     }
 
-    // Helper function to create app result with actions
     function createAppResult(entry) {
-        // Map desktop entry actions to LauncherSearchResult actions
         const entryActions = (entry.actions ?? []).map(action => {
             return resultComp.createObject(null, {
                 name: action.name,
@@ -88,14 +79,11 @@ Singleton {
         });
     }
 
-    // Computed results based on query
     property list<var> results: {
-        // Empty query = show all apps
         if (root.query === "") {
             return AppSearch.allApps.map(entry => root.createAppResult(entry));
         }
 
-        // Clipboard search
         if (root.query.startsWith(root.prefixClipboard)) {
             const searchString = StringUtils.cleanPrefix(root.query, root.prefixClipboard);
             return Cliphist.fuzzyQuery(searchString).map(entry => {
@@ -129,7 +117,6 @@ Singleton {
             }).filter(Boolean);
         }
 
-        // Emoji search
         if (root.query.startsWith(root.prefixEmojis)) {
             const searchString = StringUtils.cleanPrefix(root.query, root.prefixEmojis);
             return Emojis.fuzzyQuery(searchString).map(entry => {
@@ -148,7 +135,6 @@ Singleton {
             }).filter(Boolean);
         }
 
-        // Math calculation
         if (root.query.startsWith(root.prefixMath) || /^\d/.test(root.query)) {
             mathTimer.restart();
             const mathResultObject = resultComp.createObject(null, {
@@ -163,18 +149,15 @@ Singleton {
                 }
             });
 
-            // If starts with = prefix, only show math result
             if (root.query.startsWith(root.prefixMath)) {
                 return [mathResultObject];
             }
 
-            // Otherwise, also show app results
             const appResults = AppSearch.fuzzyQuery(root.query).slice(0, root.resultLimit).map(entry => root.createAppResult(entry));
 
             return [mathResultObject, ...appResults];
         }
 
-        // Default: app search
         return AppSearch.fuzzyQuery(root.query).slice(0, root.resultLimit).map(entry => root.createAppResult(entry));
     }
 

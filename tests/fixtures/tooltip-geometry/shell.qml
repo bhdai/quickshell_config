@@ -3,17 +3,10 @@ import QtQuick
 import qs.modules.common.widgets
 
 /**
- * Builds the tooltip offscreen and measures it.
- *
- * Two things are being checked that source assertions cannot see. First, that the Material 3
- * metrics survive contact with real font rendering — the plain chip's 24px floor and 200px
- * ceiling, the rich card's 320px ceiling, and the padding around both. Second, that an
- * in-scene tooltip lands where TooltipPlacement says it should once it has a real size to
- * place, including the flip at a window edge.
- *
- * A FloatingWindow rather than the real call sites: a layer surface cannot be built with no
- * Wayland session to build it on, and the popup-surface path is the compositor's placement
- * rather than ours. #96's warning holds — this asserts geometry and never pixels.
+ * Builds the tooltip offscreen and measures it: the Material 3 sizes with real font rendering,
+ * and where an in-scene tooltip lands, including the flip at a window edge. It asserts geometry
+ * only. It uses a FloatingWindow because a layer surface cannot be built without a Wayland
+ * session, and there the compositor does the placing.
  */
 ShellRoot {
     FloatingWindow {
@@ -46,8 +39,7 @@ ShellRoot {
             text: "Body with no subhead"
         }
 
-        // Stands in for the battery readout: rows of a fixed size, so the card's size is
-        // arithmetic on them and a padding regression is visible as an exact number.
+        // Rows of a fixed size, so a padding regression shows as an exact number.
         TooltipContainer {
             id: custom
             variant: TooltipContainer.Variant.Rich
@@ -66,7 +58,6 @@ ShellRoot {
             }
         }
 
-        // Room above and below: the tooltip should take the side it was asked for.
         Item {
             id: middle
             x: 360
@@ -82,7 +73,6 @@ ShellRoot {
             }
         }
 
-        // Hard against the top of the window, so an "above" tooltip has to flip below.
         Item {
             id: topEdge
             x: 8
@@ -98,7 +88,6 @@ ShellRoot {
             }
         }
 
-        /// The container a Tooltip loaded, found through the Loader it parents into its target.
         function loadedContainer(target: Item): Item {
             for (const child of target.children) {
                 if (child.item !== undefined && child.item !== null)
@@ -135,9 +124,8 @@ ShellRoot {
             }
         }
 
-        // One tooltip at a time, because that is the rule the component enforces: hovering the
-        // second anchor while the first is up makes TooltipManager dismiss the first, and a
-        // fixture that raised both would measure one of them empty.
+        // One tooltip at a time, because TooltipManager dismisses the first when a second
+        // anchor is hovered.
         Timer {
             id: centred
             interval: 150

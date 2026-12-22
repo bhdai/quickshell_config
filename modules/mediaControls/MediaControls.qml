@@ -21,11 +21,11 @@ Scope {
 
     function isRealPlayer(player) {
         return (
-            // filter out native browser buses as plasma-integration is installed
+            // With plasma-integration installed, the native browser buses are duplicates.
             !player.dbusName.startsWith('org.mpris.MediaPlayer2.firefox') && !player.dbusName.startsWith('org.mpris.MediaPlayer2.chromium') &&
-            // filter out playerctld duplicates
+            // playerctld mirrors another player.
             !player.dbusName?.startsWith('org.mpris.MediaPlayer2.playerctld') &&
-            // filter out non-instance mpd bus
+            // Keeps only the main mpd bus.
             !(player.dbusName?.endsWith('.mpd') && !player.dbusName.endsWith('MediaPlayer2.mpd')));
     }
 
@@ -53,7 +53,6 @@ Scope {
                 item: playerColumn
             }
 
-            // close popup when clicking outside
             HyprlandFocusGrab {
                 windows: [popup]
                 active: mediaControlsLoader.active
@@ -85,7 +84,6 @@ Scope {
                     }
                 }
 
-                // no players placeholder
                 Rectangle {
                     visible: root.filteredPlayers.length === 0
                     Layout.fillWidth: true

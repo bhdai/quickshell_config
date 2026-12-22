@@ -4,9 +4,8 @@ import Quickshell
 import "ResourceUsageParse.js" as ResourceUsageParse
 
 /**
- * Deterministic resource readings for the offscreen Performance fixture. The production
- * service's card-facing data shape is preserved so the production cards cannot distinguish
- * this seam from the live one.
+ * Deterministic stand-in for the ResourceUsage service, exposing the properties the production
+ * cards read.
  */
 Singleton {
     id: root

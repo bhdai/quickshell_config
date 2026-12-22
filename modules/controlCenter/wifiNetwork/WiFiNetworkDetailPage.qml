@@ -6,14 +6,11 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * The connected network's details, pushed in over the Wi-Fi panel by its gear. The page exists
- * only for the network the machine is actually on: most rows below the header describe a live
- * connection, so the panel closes the page as soon as that connection ends rather than leaving
- * it describing a connection nobody has.
+ * The connected network's details, opened from the Wi-Fi panel, which closes the page when the
+ * connection ends.
  *
- * `network` is null while no subpage is open and goes null if the access point leaves the scan,
- * so every read of it is guarded. The profile-side rows come from `Network.connectionDetails`,
- * which the page refreshes on the way in — nothing polls for a page nobody is looking at.
+ * `network` is null until a subpage is opened, and becomes null if the access point leaves the
+ * scan. `Network.connectionDetails` is not polled, so the page refreshes it when shown.
  */
 Item {
     id: root
@@ -30,9 +27,8 @@ Item {
             Network.refreshConnectionDetails(root.ssid);
     }
 
-    // A reconnect or an address change replaces everything below the header, and the page is
-    // already open when it happens. A vanished connection is not refreshed: the panel is closing
-    // the page, and re-reading would blank its rows on the way out.
+    // A reconnect while the page is open replaces the details. A lost connection is not refreshed,
+    // because that would blank the rows while the page slides out.
     Connections {
         target: Network
 
@@ -42,9 +38,8 @@ Item {
         }
     }
 
-    // The panel's rows are still there, off to the left, for as long as the slide takes.
-    // Nothing here consumes input on its own, so without this they take the hover (and the
-    // click) through the page. Declared first, so the page's own controls sit above it.
+    // The panel's rows are still beside this page while it slides, and would take hover and clicks
+    // through it. Declared first so that the page's own controls sit above it.
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
@@ -90,9 +85,7 @@ Item {
                 elide: Text.ElideRight
             }
 
-            // Everything this page cannot express — static addressing, DNS overrides, 802.1X —
-            // stays NetworkManager's own editor. It opens a window rather than acting in place,
-            // which is why it sits up here instead of among the circle actions.
+            // For what this page does not cover, such as static addressing, DNS overrides and 802.1X.
             RippleButton {
                 implicitWidth: 40
                 implicitHeight: 40
@@ -114,9 +107,6 @@ Item {
             }
         }
 
-        // Everything below the navigation bar scrolls, identity and actions included. Pinning
-        // those would spend more than half the panel on a header and leave the rows — which are
-        // what the page is for — reading through a slot a few rows tall.
         Flickable {
             id: rowsView
 
@@ -131,8 +121,8 @@ Item {
             ColumnLayout {
                 id: rows
 
-                // The Flickable's own width, not `parent.width`: children are parented into its
-                // contentItem, which carries no width of its own and would collapse the rows.
+                // Not `parent.width`: children are parented to the Flickable's contentItem, which has no
+                // width of its own.
                 width: rowsView.width
                 spacing: 10
 
@@ -186,7 +176,6 @@ Item {
                     CircleAction {
                         symbol: "delete"
                         label: "Forget"
-                        // Deleting the profile ends the connection, this page's whole subject.
                         onTriggered: {
                             Network.forgetWifiNetwork(root.ssid);
                             root.back();
@@ -232,8 +221,7 @@ Item {
                         value: Network.securityLabel(root.network?.security ?? "")
                     }
 
-                    // On a mesh or a repeater the SSID is shared by several radios, and this is
-                    // the only thing that says which one the machine actually landed on.
+                    // On a mesh or a repeater several radios share the SSID, and this tells them apart.
                     InfoRow {
                         Layout.fillWidth: true
                         label: "Access point"

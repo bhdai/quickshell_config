@@ -12,22 +12,19 @@ Item {
     signal closePanel
 
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
-    // The device whose subpage is showing. Held while the subpage slides back out so its
-    // content does not blank mid-animation; BlueZ dropping the device nulls it and closes.
+    // Kept while the subpage slides back out, so that its content does not blank mid-animation.
+    // Becomes null, which closes the subpage, when BlueZ drops the device.
     property BluetoothDevice detailDevice: null
     property bool detailOpen: false
-    // Everything the control center has left under its card.
     property real maxPanelHeight: 600
 
-    // Fixed, and deliberately not sized to the list: discovery is live, so a panel that measured
-    // its own content would change height whenever BlueZ found or dropped a device, and opening
-    // one device's subpage would resize the panel around it. The list scrolls instead.
+    // Not sized to the list: discovery is live, so the panel would change height whenever a device
+    // appeared or went away.
     implicitHeight: root.maxPanelHeight
-    // The subpage slides in from beyond the right edge.
     clip: true
 
-    // Discovery keeps the radio busy until someone stops it, and closing the control center
-    // destroys this panel without going through `closePanel`.
+    // Discovery keeps the radio busy until it is stopped, and closing the control center destroys
+    // this panel without emitting `closePanel`.
     Component.onDestruction: {
         if (root.adapter)
             root.adapter.discovering = false;
@@ -38,8 +35,8 @@ Item {
             detailOpen = false;
     }
 
-    // One ground for both pages, rather than one each. Both are translucent, so an overlay
-    // would composite the two: the list stayed legible through everything on the subpage.
+    // One background for both pages. The colour is translucent, so if each page had its own, the
+    // list would show through the subpage.
     Rectangle {
         anchors.fill: parent
         color: Appearance.colors.colLayer0
@@ -51,8 +48,8 @@ Item {
     DetailPanel {
         id: panel
 
-        // The two pages travel together, so no pixel is ever covered by both. Sliding the
-        // subpage over a stationary panel would work only while the surfaces were opaque.
+        // The two pages move together and never overlap, because neither has a background of its
+        // own to hide the other.
         width: root.width
         height: root.height
         x: root.detailOpen ? -root.width : 0
@@ -67,9 +64,8 @@ Item {
             const adapter = root.adapter;
             if (!adapter)
                 return;
-            // The switch only moves once BlueZ confirms, which invites a second press while
-            // the adapter is still powering up or down — and BlueZ answers that one with
-            // org.bluez.Error.Busy.
+            // The switch only moves once BlueZ confirms, which invites a second press while the adapter
+            // is still changing state. BlueZ answers that press with org.bluez.Error.Busy.
             if (adapter.state === BluetoothAdapterState.Enabling || adapter.state === BluetoothAdapterState.Disabling)
                 return;
             adapter.enabled = !adapter.enabled;
@@ -116,8 +112,8 @@ Item {
                 required property BluetoothDevice modelData
 
                 device: modelData
-                // Not anchors to `parent`: a vertical ListView's contentItem carries no
-                // width of its own, so an anchored row collapses to nothing.
+                // Not anchors to `parent`: a vertical ListView's contentItem has no width of its own,
+                // so an anchored row collapses to nothing.
                 width: deviceList.width
 
                 onOpenDetails: {

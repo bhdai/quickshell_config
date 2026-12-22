@@ -42,7 +42,6 @@ Scope {
             implicitWidth: root.focusedScreen?.width ?? 1920
             implicitHeight: root.focusedScreen?.height ?? 1080
 
-            // Click outside to close
             MouseArea {
                 anchors.fill: parent
                 onClicked: {
@@ -50,7 +49,6 @@ Scope {
                 }
             }
 
-            // Main content
             ColumnLayout {
                 id: contentColumn
                 anchors.centerIn: parent
@@ -58,7 +56,6 @@ Scope {
 
                 focus: true
 
-                // Global keyboard handling for Esc
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Escape) {
                         sessionPanel.hide();
@@ -66,7 +63,6 @@ Scope {
                     }
                 }
 
-                // Title
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: "Session"
@@ -75,7 +71,6 @@ Scope {
                     font.bold: true
                 }
 
-                // Subtitle / instruction
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     text: "Arrow keys or vim keys to navigate, Enter to select\nEsc or click anywhere to cancel"
@@ -84,7 +79,6 @@ Scope {
                     horizontalAlignment: Text.AlignHCenter
                 }
 
-                // Action buttons grid (3x2)
                 GridLayout {
                     Layout.alignment: Qt.AlignHCenter
                     columns: 3
@@ -141,9 +135,7 @@ Scope {
                     }
                 }
 
-                // The label for the focused action. It wears the tooltip's chrome so it
-                // matches the hover tooltips on the same buttons, but keeps its own
-                // focus-driven visibility and width animation rather than being one.
+                // Not a Tooltip, because it follows keyboard focus rather than hover.
                 TooltipContainer {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: implicitWidth
@@ -159,7 +151,6 @@ Scope {
                 }
             }
 
-            // Update subtitle when focus changes
             Connections {
                 target: btnLock
                 function onFocusChanged() { if (btnLock.focus) sessionPanel.subtitle = btnLock.buttonText; }
@@ -185,29 +176,23 @@ Scope {
                 function onFocusChanged() { if (btnReboot.focus) sessionPanel.subtitle = btnReboot.buttonText; }
             }
 
-            // Navigation helper function (arrow keys + vim keys)
             function handleNavigation(event, left, right, down, up) {
-                // Left: Arrow Left or 'h'
                 if (event.key === Qt.Key_Left || event.key === Qt.Key_H) {
                     if (left) left.forceActiveFocus();
                     event.accepted = true;
                 }
-                // Right: Arrow Right or 'l'
                 else if (event.key === Qt.Key_Right || event.key === Qt.Key_L) {
                     if (right) right.forceActiveFocus();
                     event.accepted = true;
                 }
-                // Down: Arrow Down or 'j'
                 else if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
                     if (down) down.forceActiveFocus();
                     event.accepted = true;
                 }
-                // Up: Arrow Up or 'k'
                 else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
                     if (up) up.forceActiveFocus();
                     event.accepted = true;
                 }
-                // Escape
                 else if (event.key === Qt.Key_Escape) {
                     sessionPanel.hide();
                     event.accepted = true;

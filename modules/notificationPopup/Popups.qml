@@ -12,10 +12,9 @@ PanelWindow {
     screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? null
 
     WlrLayershell.namespace: "quickshell-notification-popups"
-    WlrLayershell.layer: WlrLayer.Overlay // popups should appear above everything
-    exclusiveZone: 0 // popups should not reserve screen space
+    WlrLayershell.layer: WlrLayer.Overlay
+    exclusiveZone: 0
 
-    // anchor the window as a strip on the top-right of the screen
     anchors {
         top: true
         right: true
@@ -24,12 +23,11 @@ PanelWindow {
     color: "transparent"
 
     implicitWidth: 400
-    implicitHeight: popupListView.contentHeight + 26 // 13px margin top/bottom
+    implicitHeight: popupListView.contentHeight + 26
 
-    // makes the PanelWindow itself click-through, except
-    // for the areas where the actual popups are.
+    // Makes the window click-through except over the popups.
     mask: Region {
-        item: popupListView // .contentItem
+        item: popupListView
     }
 
     ListView {
@@ -44,7 +42,7 @@ PanelWindow {
         model: ScriptModel {
             values: Notifications.popupList
         }
-        interactive: false // we don't want to scroll it
+        interactive: false
 
         delegate: NotificationPopup {
             required property var modelData
@@ -52,7 +50,6 @@ PanelWindow {
             width: popupListView.width
         }
 
-        // add smooth transitions for popups appearing and disappearing
         add: Transition {
             NumberAnimation {
                 property: "opacity"

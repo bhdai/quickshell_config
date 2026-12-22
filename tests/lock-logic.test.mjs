@@ -25,9 +25,8 @@ test("a lock request is idempotent in every already-locked state", () => {
 });
 
 test("secure arms both factors", () => {
-    // Not `locked`: before the compositor confirms it stopped routing input to normal
-    // clients, a touch on the reader would authenticate against a screen that is not yet
-    // covering the desktop.
+    // Not `locked`: until the compositor confirms, a touch on the reader would authenticate
+    // against a screen that is not yet covering the desktop.
     assert.deepEqual(nextState(State.Locking, Event.Secure), {
         next: State.Locked,
         effects: [Effect.Arm, Effect.ArmFingerprint],
@@ -35,8 +34,8 @@ test("secure arms both factors", () => {
 });
 
 test("secure re-rising while already locked asks to arm again", () => {
-    // A preserved hot reload re-raises secure, so the descriptor stays the same
-    // and idempotence is the applier's job.
+    // A preserved hot reload raises secure again. The descriptor stays the same and the applier
+    // is responsible for idempotence.
     assert.deepEqual(nextState(State.Locked, Event.Secure), {
         next: State.Locked,
         effects: [Effect.Arm, Effect.ArmFingerprint],
@@ -141,9 +140,8 @@ test("a failure re-arms only when a response went out this cycle", () => {
 });
 
 test("a failure with no response sent this cycle does not re-arm", () => {
-    // Starting the context runs the failure-counter preauth, so a locked-out
-    // account completes as a failure before anything is typed. Re-arming there
-    // spins, hammering the counter.
+    // Starting the context runs the failure-counter preauth, so a locked-out account completes
+    // as a failure before anything is typed. Re-arming there would spin and hammer the counter.
     for (const result of [Result.Failed, Result.MaxTries, Result.Error, "a-fifth-result-value"]) {
         assert.deepEqual(passwordAction(result, false).effects, []);
     }
@@ -187,18 +185,16 @@ test("every pam error is diagnostic only and leaves the machine locked", () => {
         assert.equal(action.messageRole, MessageRole.Unavailable);
         assert.notEqual(action.message, "");
 
-        // The completion that always follows is what actually transitions, and
-        // it is a failure, so every error value ends up back at Locked.
+        // The completion that always follows an error is what transitions, back to Locked.
         for (const state of lockedStates) {
             assert.equal(nextState(state, passwordAction(Result.Error, true).event).next, State.Locked);
         }
     }
 });
 
-// Account lockout has no result code of its own — pam_faillock refuses with a plain failure
-// and says why only in the text it sent during the conversation. "Password incorrect. Try
-// again." painted over that is the one outcome where the user retypes forever and never
-// learns that retyping is not the problem.
+// Account lockout has no result code of its own: pam_faillock refuses with a plain failure and
+// gives the reason only in its message. The generic "Password incorrect" would leave the user
+// retyping forever.
 test("what pam actually said outranks the generic copy for the result", () => {
     const rejection = passwordAction(Result.Failed, true);
     const lockout = "Account locked due to 3 failed logins";
@@ -227,8 +223,7 @@ test("a pam error describes itself where the conversation said nothing", () => {
     assert.equal(displayMessage(action, "", diagnostic).message, diagnostic);
 });
 
-// The module's own words beat our description of the machinery: "the system auth stack
-// failed" is what we can infer, the message is what the stack itself reported.
+// The message is what the stack itself reported; our PAM error text is only an inference.
 test("the conversation outranks the pam error too", () => {
     const action = passwordAction(Result.Error, true);
 
@@ -254,8 +249,7 @@ test("a matched finger unlocks from either state a scan can complete in", () => 
     const action = fingerprintAction(Result.Success, true);
     assert.equal(action.event, Event.FingerprintSuccess);
 
-    // The password machine may be resting or mid-authentication when the finger lands;
-    // both are a genuine PAM success against the fingerprint policy.
+    // The password machine may be resting or authenticating when the finger lands.
     for (const state of [State.Locked, State.Authenticating]) {
         assert.deepEqual(nextState(state, Event.FingerprintSuccess), {
             next: State.Unlocked,
@@ -265,8 +259,8 @@ test("a matched finger unlocks from either state a scan can complete in", () => 
 });
 
 test("a fingerprint success outside a confirmed lock is refused", () => {
-    // Locking means the compositor has not confirmed it is covering the desktop, and
-    // Unlocked means something already won. Neither may be unlocked again.
+    // Locking means the compositor has not confirmed it covers the desktop, and Unlocked means
+    // another factor already won.
     for (const state of [State.Unlocked, State.Locking]) {
         assert.deepEqual(nextState(state, Event.FingerprintSuccess), {
             next: state,
@@ -289,9 +283,9 @@ test("no fingerprint result other than success reaches the grant", () => {
 });
 
 test("a non-matching finger re-arms and stays retryable", () => {
-    // Under max-tries=1 the module reports MaxTries for "that finger did not match",
-    // and there is deliberately no attempt cap in QML: a counter here would smuggle
-    // the password lockout back into a stack that was kept free of it on purpose.
+    // Under max-tries=1 the module reports MaxTries for a finger that did not match. There is
+    // deliberately no attempt cap here, because a counter would bring the password lockout into
+    // a stack that was kept free of it.
     const action = fingerprintAction(Result.MaxTries, true);
 
     assert.ok(action.effects.includes(Effect.ArmFingerprint));
@@ -299,17 +293,14 @@ test("a non-matching finger re-arms and stays retryable", () => {
 });
 
 test("a non-matching finger reveals the auth area", () => {
-    // The chip renders inside the revealed tier, so a refusal from the resting view is
-    // drawn at zero opacity and the finger reads as a dead sensor. Revealing puts the
-    // shake and the copy where they are legible, and lands the user on the factor that
-    // still works — the password — rather than reporting a dead end they cannot act on.
+    // The chip is drawn inside the revealed tier, so a refusal at rest would be invisible and
+    // the reader would seem dead. Revealing also puts the password field in reach.
     assert.ok(fingerprintAction(Result.MaxTries, true).effects.includes(Effect.RevealAuth));
 });
 
 test("only a refused finger reveals the auth area", () => {
-    // A win tears the screen down and every other outcome is the reader failing rather
-    // than the user being told no, so nothing else may open the prompt. A reader that
-    // vanishes must not pop the password field open on a screen nobody is standing at.
+    // Every other outcome is a win or a reader failure, and a reader that vanishes must not
+    // open the password prompt.
     const others = [Result.Success, Result.Failed, Result.Error, "a-fifth-result-value"];
 
     for (const result of others) {
@@ -320,10 +311,9 @@ test("only a refused finger reveals the auth area", () => {
 });
 
 test("an error with no message this cycle stops the reader", () => {
-    // The fork loop. Error conflates "you took thirty seconds" with "there is no
-    // reader", and with no reader the module returns instantly — so re-arming blindly
-    // spins behind a locked screen. Stopping is what forbids the immediate re-arm; the
-    // applier still spends the backoff budget below before the stop becomes permanent.
+    // Error covers both a timeout and a missing reader. With no reader the module returns
+    // instantly, so re-arming at once would spin. The applier still spends the backoff budget
+    // before the stop becomes permanent.
     const action = fingerprintAction(Result.Error, false);
 
     assert.deepEqual(action.effects, [Effect.StopFingerprint]);
@@ -332,17 +322,17 @@ test("an error with no message this cycle stops the reader", () => {
 });
 
 test("an error with a message this cycle re-arms", () => {
-    // A message proves the module claimed the reader, which leaves the timeout as the
-    // only thing the error can have been. Arrival is the discriminator and not content:
-    // the timeout string is syslog-only and never reaches the message property.
+    // A message proves the module claimed the reader, so the error can only be the timeout.
+    // Only its arrival matters: the timeout string goes to syslog and never reaches the message
+    // property.
     const action = fingerprintAction(Result.Error, true);
 
     assert.deepEqual(action.effects, [Effect.ArmFingerprint]);
 });
 
 test("a reader unplugged mid-scan costs exactly one wasted attempt", () => {
-    // The message for the pending scan already arrived, so that cycle retries; the
-    // retry claims nothing and gets no message, and that one stops.
+    // The message for the pending scan already arrived, so that cycle retries. The retry claims
+    // nothing and gets no message, so it stops.
     assert.deepEqual(fingerprintAction(Result.Error, true).effects, [Effect.ArmFingerprint]);
     assert.deepEqual(fingerprintAction(Result.Error, false).effects, [Effect.StopFingerprint]);
 });
@@ -374,10 +364,8 @@ test("no fingerprint outcome touches the password context", () => {
 });
 
 test("a stopped reader is retried on a backoff before it is given up on", () => {
-    // Measured on this machine: a release that timed out wedged the Prometheus, which
-    // then fell off the USB bus and re-enumerated about a second later. A stop that was
-    // permanent on the first refusal left the chip absent for the rest of that lock even
-    // though the reader was healthy again well within it.
+    // A reader can fall off the USB bus and re-enumerate about a second later, so stopping for
+    // good on the first refusal would lose a healthy reader for the rest of the lock.
     const delays = [0, 1, 2].map(attempt => fingerprintRetryDelay(attempt));
 
     assert.ok(delays.every(delay => delay > 0), `expected retries, got ${delays}`);
@@ -387,9 +375,8 @@ test("a stopped reader is retried on a backoff before it is given up on", () => 
 });
 
 test("the fingerprint backoff is finite", () => {
-    // The budget is what keeps a genuinely missing quickshell-fprint policy from
-    // retrying forever behind a locked screen — the fork loop, slowed down but still a
-    // loop. A negative delay is the applier's signal to latch the stop for good.
+    // Without a limit, a missing quickshell-fprint policy would be retried forever. A negative
+    // delay tells the applier to stop for good.
     const exhausted = fingerprintRetryDelay(4);
 
     assert.ok(exhausted < 0, `expected exhaustion at attempt 4, got ${exhausted}`);
@@ -397,9 +384,8 @@ test("the fingerprint backoff is finite", () => {
 });
 
 test("the fingerprint backoff outlasts a reader re-enumerating", () => {
-    // The whole point of the budget: the observed gap between the reader disconnecting
-    // and fprintd seeing it again was about a second, so the schedule has to still be
-    // retrying well past that or it buys nothing.
+    // The observed gap between the reader disconnecting and fprintd seeing it again was about a
+    // second.
     let total = 0;
     for (let attempt = 0; fingerprintRetryDelay(attempt) > 0; attempt++) {
         total += fingerprintRetryDelay(attempt);
@@ -409,19 +395,10 @@ test("the fingerprint backoff outlasts a reader re-enumerating", () => {
 });
 
 test("the fingerprint backoff outlasts an fprintd that enumerated no reader", () => {
-    // After a resume the adversary is fprintd rather than the bus. It looks for readers
-    // once, at startup, and serves that answer for its whole life — so an instance
-    // D-Bus-activated while the reader is still re-enumerating has an empty device list
-    // until it idle-exits thirty seconds later. Every retry inside that window reaches
-    // that same instance and is refused, and each one restarts its idle timer, so a
-    // schedule of short waits cannot outlive the thing refusing it however many it has.
-    // One wait has to outlast the daemon, or the budget only ever confirms the same
-    // corpse.
-    //
-    // Observed 2026-08-11 20:14: lid opened, the frozen arm fired and started fprintd
-    // 0.3s later against a reader still 1.2s from ready, the budget was spent at t+17.7s,
-    // and the empty instance exited at t+30.5s — thirteen seconds after the shell had
-    // given up. The chip was absent for the rest of that lock.
+    // fprintd looks for readers once, at startup. An instance started while the reader is still
+    // re-enumerating after a resume serves an empty list until it idle-exits thirty seconds
+    // later, and each retry restarts that idle timer. So one single wait has to outlast the
+    // daemon.
     const fprintdIdleExit = 30000;
 
     let longest = 0;
@@ -449,9 +426,8 @@ test("feedback shows through only while the reader is live", () => {
 });
 
 test("a win has no feedback of its own to leave behind", () => {
-    // The grant releases the lock in the same handler, so there is no frame in which a
-    // "recognized" treatment could be drawn — and a state nothing can show is a branch
-    // the next reader would have to prove unreachable.
+    // The grant releases the lock in the same handler, so no frame could show a "recognized"
+    // state.
     assert.equal(fingerprintAction(Result.Success, true).feedback, Fingerprint.Armed);
     assert.ok(!Object.keys(Fingerprint).map(k => Fingerprint[k]).includes("recognized"));
 });

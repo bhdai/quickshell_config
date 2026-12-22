@@ -10,9 +10,6 @@ import Quickshell.Hyprland
 import QtCore
 import QtQuick
 
-/**
- * For managing brightness of monitors. Supports both brightnessctl and ddcutil.
- */
 Singleton {
     id: root
 
@@ -28,8 +25,8 @@ Singleton {
     }
 
     function increaseBrightness(): void {
-        // Null until Hyprland has answered the first monitor query, which can be
-        // after the first keypress reaches us.
+        // Null until Hyprland has answered the first monitor query, which can be after the first
+        // keypress.
         const focusedName = Hyprland.focusedMonitor?.name;
         const monitor = monitors.find(m => focusedName === m.screen.name);
         if (monitor)
@@ -74,12 +71,9 @@ Singleton {
         id: setProc
     }
 
-    // The kernel emits a udev change event for every backlight write, including
-    // ones this shell did not make: firmware/ACPI handling of the laptop
-    // brightness keys, hypridle, a stray brightnessctl. Without re-reading the
-    // device on those events the value cached here is write-only — it drifts out
-    // of sync with the panel, and the next relative adjustment steps from the
-    // stale value instead of the real one.
+    // The kernel emits a udev event for every backlight write, including those made outside this
+    // shell by firmware brightness keys, hypridle or brightnessctl. Without re-reading the device
+    // the cached value drifts, and the next relative adjustment steps from a stale value.
     Process {
         id: udevProc
 
@@ -132,7 +126,7 @@ Singleton {
             }
         }
 
-        // We need a delay for DDC monitors because they can be quite slow and might act weird with rapid changes
+        // DDC monitors are slow and can misbehave under rapid changes, so writes are debounced.
         property var setTimer: Timer {
             id: setTimer
             interval: monitor.isDdc ? 300 : 0
@@ -141,17 +135,15 @@ Singleton {
             }
         }
 
-        // Coalesce bursts of events — key repeat, a slider drag — into one read
-        // after they settle, so a read can never overtake a write we just issued
-        // and snap the value back to what the device held a moment ago.
+        // Waits for a burst of events, such as key repeat or a slider drag, to settle, so that a
+        // read cannot overtake a write just issued and snap the value back.
         property var refreshTimer: Timer {
             id: refreshTimer
             interval: 200
             onTriggered: monitor.initProc.running = true
         }
 
-        // DDC monitors have no backlight device behind these events; they are
-        // driven over I2C and report through ddcutil instead.
+        // DDC monitors have no backlight device behind these events.
         function scheduleRefresh(): void {
             if (!monitor.isDdc && monitor.ready)
                 refreshTimer.restart();

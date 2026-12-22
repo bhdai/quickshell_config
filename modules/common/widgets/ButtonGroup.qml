@@ -5,16 +5,13 @@ import QtQuick.Layouts
 import "ButtonGroupLayout.js" as ButtonGroupLayout
 
 /**
- * A container that displays buttons with equal widths and bouncy interactions.
+ * A row of equal-width buttons in which a held button grows into its neighbours' space.
  *
- * Holding a button grows it and shrinks only its two neighbours, at a fixed row width.
- * Children read their allocated width from `buttonWidths` (indexed by child order) and
- * report a press by writing their own index to `clickIndex`, or -1 on release —
- * `GroupButton` does both.
+ * Children read their width from `buttonWidths` (indexed by child order) and report a press
+ * by writing their own index to `clickIndex`, or -1 on release. `GroupButton` does both.
  *
- * The bounce is animated here, as a single progress value the whole row is re-allocated
- * from, rather than per button: the allocator can only keep the row's pixel arithmetic
- * exact if it sees every frame.
+ * The bounce is one progress value animated here rather than per button, because the
+ * allocator can only keep the row's width exact if it computes every frame.
  */
 Rectangle {
     id: root
@@ -41,8 +38,7 @@ Rectangle {
 
             property int clickIndex: -1
 
-            // The button the row is still shaped around. It outlives clickIndex so that a
-            // release animates back down instead of snapping the moment the press is gone.
+            // Outlives clickIndex so that a release animates back down instead of snapping.
             property int heldIndex: -1
             property real pressProgress: 0
 
@@ -69,8 +65,6 @@ Rectangle {
                 return count;
             }
 
-            // How much the held button asks to gain, taken from the button itself so each
-            // kind of button keeps owning its own press expression.
             readonly property real pressGrowth: {
                 if (heldIndex < 0 || heldIndex >= children.length)
                     return 0;

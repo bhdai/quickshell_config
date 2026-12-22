@@ -5,33 +5,27 @@ import qs.modules.common.widgets
 import "LockAuth.js" as LockAuth
 
 /**
- * The password prompt: the field, the confirm control beside it, and one line of feedback
- * under both. Every outcome the lock can produce is legible here, and the three failures are
- * three visibly different treatments on purpose — a mistyped password means try again, a
- * lockout means wait, and a service failure means go and look at the machine.
+ * The password prompt: the field, its confirm control and a line of feedback. A mistyped password,
+ * a lockout and a service failure each look different, because each asks something different of the
+ * user.
  *
- * It reads no singleton. What it shows arrives as properties and what the user did leaves as
- * signals, which is what keeps the whole reach of the view layer in one place (LockSurface,
- * calling Lock.submit) and what lets a test drive all six states with no PAM behind it.
+ * It reads no singleton, only properties, and reports through signals. That keeps the view layer's
+ * reach in LockSurface and lets a test drive every state without PAM.
  */
 Column {
     id: root
 
-    // The field label, taken from the conversation rather than written here, so that changing
-    // the PAM policy does not mean changing this file.
     property string prompt: ""
     property bool echo: false
 
-    // Whether a response can be entered and sent at all: false while a result is in flight,
-    // and false when there is no armed conversation to send it to.
+    // False while a result is in flight and when there is no armed conversation.
     property bool inputAvailable: false
     property bool authenticating: false
 
     property string message: ""
     property string messageRole: LockAuth.Role.None
 
-    // Dots to keep on screen while a response is in flight. The password itself is dropped at
-    // submit, so its length is all there is left to draw.
+    // How many dots to show while a response is in flight, when the password itself is already gone.
     property int maskedLength: 0
 
     property alias text: input.text
@@ -43,18 +37,14 @@ Column {
 
     signal submitted
 
-    // The inner input holds the keyboard focus, so every key press arrives here first.
-    // Forwarded raw, and synchronously, so the handler can still accept the event: which keys
-    // open and close the prompt is the surface's business rather than this component's.
+    // Forwarded synchronously, so the handler can still accept the event.
     signal keyPressed(var event)
 
     function restoreFocus(): void {
         input.forceActiveFocus();
     }
 
-    // Colour roles onto the palette. Warning has no Material 3 role of its own, and tertiary
-    // is the only other palette-derived accent — an amber literal would be the one colour on
-    // this screen that a regenerated palette could not move.
+    // Material 3 has no warning role, and tertiary is the only other accent derived from the palette.
     function toneColor(tone: string): color {
         switch (tone) {
         case LockAuth.Tone.Progress:
@@ -69,9 +59,7 @@ Column {
         }
     }
 
-    // Rejection and service failure share a colour, so the fill is what separates them: one
-    // outlined field to type into again, one filled field about a machine that is not going
-    // to answer.
+    // Rejection and service failure share a colour, so the fill is what tells them apart.
     function toneFill(tone: string): color {
         if (!LockAuth.treatment(root.authState).filled)
             return Appearance.colors.colLayer1;
@@ -84,8 +72,8 @@ Column {
     onInputAvailableChanged: if (root.inputAvailable)
         root.restoreFocus()
 
-    // Read from the state rather than from the `treatment` binding, which is a separate
-    // dependent of the same change and need not have been re-evaluated yet.
+    // Not read from the `treatment` binding, which depends on the same change and may not have been
+    // re-evaluated yet.
     onAuthStateChanged: if (LockAuth.treatment(root.authState).shake)
         shake.restart()
 
@@ -94,8 +82,6 @@ Column {
     Rectangle {
         id: field
 
-        // Far enough to read as a refusal from across the room, short enough not to look like
-        // something broke.
         readonly property real shakeDistance: 7
 
         width: parent.width
@@ -146,9 +132,7 @@ Column {
             }
         }
 
-        // The one moving part that says work is happening rather than that the machine has
-        // stopped. Reset on stop, because the glyph under it turns back into an arrow and an
-        // arrow left at 137 degrees is a bug rather than a state.
+        // Reset on stop, because the icon turns back into an arrow and would stay at an angle.
         NumberAnimation {
             target: confirmIcon
             property: "rotation"
@@ -185,8 +169,7 @@ Column {
                     verticalAlignment: TextInput.AlignVCenter
                     enabled: root.inputAvailable
                     focus: true
-                    // Hidden rather than emptied while a response is in flight: the mask in
-                    // its place stands in for a password that has already been dropped.
+                    // Replaced by the mask below while a response is in flight.
                     visible: !root.authenticating
                     echoMode: root.echo ? TextInput.Normal : TextInput.Password
                     passwordCharacter: "•"
@@ -197,9 +180,8 @@ Column {
                     font.family: Appearance.font.family.main
                     font.pixelSize: Appearance.font.pixelSize.normal
 
-                    // Enter on an empty field is not a submission. Sending it spends one of
-                    // the account's failure-counter attempts on nothing, which is how a stray
-                    // Return three times over ends in a lockout with nothing typed.
+                    // An empty submission would spend one of the account's failure-counter attempts, so a few
+                    // stray Returns could lock the account.
                     onAccepted: if (input.text.length > 0)
                         root.submitted()
 
@@ -254,10 +236,8 @@ Column {
         }
     }
 
-    // The icon is placed against the text rather than laid out beside it, so that the pair
-    // reads as one line of feedback wherever the text happens to end up. A row would centre
-    // the text and leave the symbol out at the edge of the field, where it reads as a widget
-    // of its own rather than as part of the sentence.
+    // The icon is placed against the text rather than laid out beside it: a row would centre the text
+    // and leave the icon at the edge of the field.
     Item {
         readonly property real statusSpacing: Appearance.font.pixelSize.smallest / 2
 
@@ -268,15 +248,13 @@ Column {
             id: statusText
 
             anchors.horizontalCenter: parent.horizontalCenter
-            // Room kept for the icon on both sides, so a long lockout message wraps clear of
-            // it instead of pushing it off the surface.
+            // Leaves room for the icon on both sides, so a long lockout message wraps clear of it.
             width: parent.width - 2 * (statusIcon.width + parent.statusSpacing)
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
 
-            // The message outranks the state's own copy — that is how the lockout text stays
-            // on screen through the retype it explains. While a response is in flight it does
-            // not: the previous outcome is stale the moment a new one is asked for.
+            // The message outranks the state's own copy, except in flight, when it is about the
+            // previous attempt.
             text: root.authenticating || root.message === "" ? root.treatment.copy : root.message
             color: root.toneColor(root.treatment.tone)
             font.family: Appearance.font.family.main
@@ -286,8 +264,7 @@ Column {
         MaterialSymbol {
             id: statusIcon
 
-            // Against the text's own content rather than its box, which is wider than the
-            // sentence whenever the sentence is short.
+            // The text's box is wider than its content whenever the sentence is short.
             x: statusText.x + (statusText.width - statusText.contentWidth) / 2 - width - parent.statusSpacing
             anchors.verticalCenter: statusText.verticalCenter
 

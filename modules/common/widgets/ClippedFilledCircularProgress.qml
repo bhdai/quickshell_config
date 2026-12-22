@@ -5,9 +5,8 @@ import qs.modules.common
 import qs.modules.common.functions
 
 /**
- * ClippedFilledCircularProgress - A filled pie-chart style circular progress indicator
- * Adapted from dots-hyprland for use in media widgets and other progress displays.
- * Uses OpacityMask to cut out centered content (like an icon).
+ * A pie-style circular progress indicator with its content (such as an icon) cut out of it.
+ * Adapted from dots-hyprland.
  */
 Item {
     id: root
@@ -22,7 +21,6 @@ Item {
     property var easingType: Easing.OutCubic
     property bool accountForLightBleeding: true
 
-    // Default content mask - can be overridden with custom content
     default property Item textMask: Item {
         width: implicitSize
         height: implicitSize
@@ -31,13 +29,13 @@ Item {
     implicitWidth: implicitSize
     implicitHeight: implicitSize
 
-    // Degrees for `value` (0-1), in steps of about a pixel along the rim: callers feed this live
+    // Degrees for `value` (0-1), in steps of about a pixel along the rim. Callers feed this live
     // readings every second, and a change too small to see would still repaint the bar.
     property real degree: Math.round(value * 60) * 6
     property real centerX: root.width / 2
     property real centerY: root.height / 2
     property real arcRadius: root.implicitSize / 2 - root.lineWidth / 2 - (0.5 * root.accountForLightBleeding)
-    property real startAngle: -90  // Start at 12 o'clock position
+    property real startAngle: -90
 
     Behavior on degree {
         enabled: root.enableAnimation

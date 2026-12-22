@@ -5,11 +5,6 @@ import qs.services
 import QtQuick
 import QtQuick.Layouts
 
-/**
- * One network in the Wi-Fi panel's list. The connected network wears the accent pill and opens
- * its detail subpage from the gear; every other row connects on tap and grows an inline
- * password field when NetworkManager asks for secrets.
- */
 SplitTargetRow {
     id: root
 
@@ -22,7 +17,7 @@ SplitTargetRow {
 
     signal openDetails
 
-    // Only the connected network has a detail page: every row on it describes a live connection.
+    // The detail page describes a live connection.
     trailingVisible: root.connected
     colBackground: root.connected ? Appearance.colors.colPrimary : "transparent"
     colBackgroundHover: root.connected ? Appearance.colors.colPrimaryHover : Appearance.colors.colLayer1Hover
@@ -30,8 +25,8 @@ SplitTargetRow {
     colTrailing: root.colForeground
     trailingPadding: 4
 
-    // The row owns its height rather than reading the prompt's geometry back through a layout,
-    // so the expand animates without the prompt's size chasing the row's.
+    // Computed here rather than read back through a layout, so that the prompt's size does not
+    // chase the row's while it animates.
     implicitHeight: 64 + (root.askingPassword ? passwordPrompt.implicitHeight + 12 : 0)
 
     Behavior on implicitHeight {

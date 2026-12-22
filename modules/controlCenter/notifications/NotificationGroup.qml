@@ -12,7 +12,6 @@ Item {
     property var group
     property bool expanded: false
 
-    // AC 6: Auto-collapse when group drops to 1 notification
     onGroupChanged: {
         if (root.group && root.group.count <= 1)
             root.expanded = false;
@@ -27,7 +26,6 @@ Item {
         anchors.right: parent.right
         spacing: 4
 
-        //  single notification (no group controls needed)
         Loader {
             Layout.fillWidth: true
             active: !root.group || root.group.count <= 1
@@ -37,8 +35,6 @@ Item {
             }
         }
 
-        //  multi notification group (count > 1)
-        // Single card with persistent header
         Rectangle {
             Layout.fillWidth: true
             visible: root.group && root.group.count > 1
@@ -52,7 +48,6 @@ Item {
                 anchors.margins: 5
                 spacing: 0
 
-                // persistent header (stays put across collapsed/expanded)
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.leftMargin: 4
@@ -101,7 +96,6 @@ Item {
                         font.pointSize: 10
                     }
 
-                    // Count badge
                     Rectangle {
                         Layout.leftMargin: 4
                         width: Math.max(groupCountText.implicitWidth + 8, 20)
@@ -121,7 +115,6 @@ Item {
 
                     Item { Layout.fillWidth: true }
 
-                    // Time display (collapsed only)
                     Text {
                         visible: !root.expanded
                         opacity: 0.7
@@ -148,7 +141,6 @@ Item {
                         }
                     }
 
-                    // Expand/collapse chevron (PERSISTENT — rotation animates like SysTray)
                     MouseArea {
                         Layout.preferredWidth: 20
                         Layout.preferredHeight: 20
@@ -173,7 +165,6 @@ Item {
                         }
                     }
 
-                    // Close/dismiss group button
                     MouseArea {
                         property real iconSize: 15
                         implicitWidth: iconSize
@@ -196,7 +187,6 @@ Item {
                     }
                 }
 
-                // Separator
                 Rectangle {
                     Layout.fillWidth: true
                     visible: !root.expanded
@@ -205,7 +195,6 @@ Item {
                     opacity: 0.2
                 }
 
-                // collapsed content: stacked notification previews
                 ColumnLayout {
                     visible: !root.expanded
                     spacing: 1
@@ -225,18 +214,13 @@ Item {
                     }
                 }
 
-                // expanded content: all notifications
                 ColumnLayout {
                     visible: root.expanded
                     spacing: 4
                     Layout.topMargin: 4
 
-                    // Gated on `expanded` as well as the layout above is: a Repeater builds its
-                    // delegates whether or not the item holding them is visible, so an empty
-                    // model is the only thing that keeps a collapsed group from building a row
-                    // per notification it holds. The control center rebuilds this whole tree on
-                    // every open, and every group starts collapsed, so that cost was paid on
-                    // each open and grew with everything the notification store had kept.
+                    // A Repeater builds its delegates even when the item holding them is invisible, so only
+                    // an empty model keeps a collapsed group from building a row per notification.
                     Repeater {
                         model: root.expanded && root.group ? root.group.notifications : []
 

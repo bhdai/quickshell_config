@@ -8,17 +8,13 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 
-/**
- * SysTray - System tray with pinned items inline and overflow popup for unpinned items
- */
 Item {
     id: root
     implicitWidth: trayIconsLayout.implicitWidth
     implicitHeight: 30
 
-    // Nothing to show is the common case for a tray, and a zero-width widget is not enough:
-    // the bar's RowLayout still spends its spacing on either side of one, leaving a gap where
-    // the empty container used to be.
+    // The bar's RowLayout still spends its spacing on a zero-width child, so an empty tray has
+    // to be hidden.
     visible: TrayService.pinnedItems.length > 0 || TrayService.unpinnedItems.length > 0
 
     property bool trayOverflowOpen: false
@@ -30,7 +26,6 @@ Item {
 
     function closeMenu() {
         root.menuActive = false;
-        // Re-grab focus for the popup if it's still open
         if (root.trayOverflowOpen) {
             focusGrab.active = true;
         }
@@ -50,23 +45,19 @@ Item {
         active: false
         windows: overflowPopup.popupWindow ? [overflowPopup.popupWindow] : []
         onCleared: {
-            // Don't close if a menu is active - the menu closing will re-grab
+            // Opening a tray item's menu clears the grab; closeMenu() takes it again.
             if (root.menuActive) return;
             root.trayOverflowOpen = false;
         }
     }
 
-    // No background of its own, for the same reason WorkspaceIndicator has none: a stadium
-    // sized to whatever the tray happens to hold is a container that appears, resizes and
-    // vanishes as apps come and go. The icons sit directly on the bar, and deliberately carry
-    // no hover state layer either — a translucent circle behind a full-colour app icon reads
-    // as grime rather than as feedback. The per-item tooltip is the hover response.
+    // The icons have no hover background: a translucent circle behind a full-colour icon looks
+    // like a smudge. The tooltip is the hover response.
     RowLayout {
         id: trayIconsLayout
         anchors.verticalCenter: parent.verticalCenter
         spacing: 0
 
-        // Pinned items - always visible inline
         Repeater {
             model: SystemTray.items
 
@@ -77,7 +68,6 @@ Item {
             }
         }
 
-        // Overflow button - only visible when unpinned items exist
         Loader {
             id: overflowButtonLoader
             active: TrayService.unpinnedItems.length > 0
@@ -116,7 +106,6 @@ Item {
         }
     }
 
-    // Overflow popup for unpinned items
     SysTrayOverflowPopup {
         id: overflowPopup
         isOpen: root.trayOverflowOpen

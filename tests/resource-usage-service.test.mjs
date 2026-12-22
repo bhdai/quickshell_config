@@ -91,10 +91,8 @@ test("network deltas publish current rates and their aligned history fields", ()
     assert.match(poll, /uploadBytesPerSecond: uploadSample/);
 });
 
-// The counters the rate is a delta of are cumulative to begin with, so the totals are the
-// same reading published rather than a second thing to keep. They are what the kernel says
-// the present set of non-loopback interfaces has carried, which is why an interface going
-// away takes its bytes with it — that is the counter's own meaning, not a lost total.
+// These are the kernel's cumulative counters for the current non-loopback interfaces, so an
+// interface going away takes its bytes with it.
 test("the network counters are published as totals since boot", () => {
     assert.match(service, /property var downloadTotalBytes: null/);
     assert.match(service, /property var uploadTotalBytes: null/);
@@ -103,8 +101,7 @@ test("the network counters are published as totals since boot", () => {
     assert.match(poll, /root\.downloadTotalBytes = networkStats\.receivedBytes/);
     assert.match(poll, /root\.uploadTotalBytes = networkStats\.transmittedBytes/);
 
-    // A failed read leaves the last totals standing, like every other scalar here: an
-    // unreadable `/proc/net/dev` is not the machine having transferred nothing.
+    // An unreadable `/proc/net/dev` does not mean the machine transferred nothing.
     const guarded = /if \(networkStats\) \{[^}]*root\.downloadTotalBytes/s;
     assert.match(poll, guarded);
 });
@@ -214,8 +211,7 @@ test("parse failures leave current scalars standing and only gap their sample", 
     assert.match(poll, /let cpuSample = NaN/);
 });
 
-// A filesystem fills over hours. On the one-second tick this would be a `df` every second
-// forever, to redraw a figure that had not moved since the last hundred of them.
+// A filesystem fills over hours, so running `df` every second would be wasted work.
 test("root-filesystem occupancy runs on its own minute-long cadence", () => {
     const occupancy = blocks(service, "Process").find(block => block.includes("id: diskUsageReader"));
     assert.ok(occupancy, "occupancy is not read");
@@ -229,13 +225,11 @@ test("root-filesystem occupancy runs on its own minute-long cadence", () => {
     assert.match(timer, /repeat: true/);
     assert.match(timer, /onTriggered: diskUsageReader\.running = true/);
 
-    // The one-second poll is where every other metric is read, and occupancy is not in it.
     const [poll] = blocks(service, "function poll(appendSample: bool): void");
     assert.doesNotMatch(poll, /disk/i);
 });
 
-// 0% is a filesystem that exists and is empty. Before the first `df` returns there is no
-// filesystem reading at all, and the card has to be able to tell those apart.
+// 0% is an empty filesystem, which the card has to tell apart from having no reading yet.
 test("occupancy reads as unavailable until the first df returns", () => {
     for (const property of ["diskTotalBytes", "diskUsedBytes", "diskAvailableBytes", "diskUsedPercentage"])
         assert.match(service, new RegExp(`property var ${property}: null`));
@@ -251,8 +245,8 @@ test("occupancy parsing is delegated to the pure library", () => {
     assert.match(accept, /root\.diskUsedPercentage = occupancy\.usedPercentage/);
 });
 
-// A `df` that failed is not the filesystem having gone away, and a minute is a long time to
-// show an em dash for a number that was correct a minute ago.
+// Otherwise the card would show an em dash for a minute in place of a number that was just
+// correct.
 test("a failed df leaves the last occupancy standing", () => {
     const [accept] = blocks(service, "function acceptDiskUsage(stdout: string): void");
     const rejected = accept.indexOf("return;");
@@ -262,8 +256,8 @@ test("a failed df leaves the last occupancy standing", () => {
     assert.ok(rejected !== -1 && rejected < published, "a rejected reading reaches the properties");
 });
 
-// Sixty aligned rows a minute apart is not the same series as sixty a second apart, and one
-// occupancy row per sixty samples would be a line drawn between two points an hour wide.
+// The history rows are one second apart, so a reading taken once a minute does not fit the
+// series.
 test("occupancy is current-only and never enters the aligned history", () => {
     const [append] = blocks(service, "function appendHistory(sample: var): void");
     assert.doesNotMatch(append, /disk/i);

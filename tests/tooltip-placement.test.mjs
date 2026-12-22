@@ -47,8 +47,7 @@ test("flips above when there is no room below", () => {
     assert.equal(placed.y, 1040 - gap - 24);
 });
 
-// A bar item at the top of the screen is the case the whole "below" default exists for: it
-// must not flip back up into the bar just because there is technically room there.
+// It must not flip up into the bar just because there is room there.
 test("keeps a bar anchor's tooltip below when it fits", () => {
     const placed = place(rect(900, 0, 30, 30), size(200, 24), screen, "below", gap);
     assert.equal(placed.side, "below");
@@ -74,9 +73,8 @@ test("aligns to the anchor's right edge rather than clipping off screen right", 
     assert.ok(right(placed) <= screen.x + screen.width);
 });
 
-// For any anchor that is itself on screen, aligning to the anchor's edge is already enough —
-// the clamp never fires. It exists for the cases that alignment cannot solve: a tooltip wider
-// than the screen, or an anchor hanging off the edge.
+// Aligning to the edge of an on-screen anchor is already enough, so the clamp never fires here.
+// It exists for a tooltip wider than the screen or an anchor hanging off the edge.
 test("start-aligns rather than clamping for an anchor hard against the edge", () => {
     const placed = place(rect(4, 500, 30, 30), size(200, 24), screen, "above", gap);
     assert.equal(placed.x, 4);
@@ -92,8 +90,8 @@ test("clamps an anchor that hangs off the right edge", () => {
     assert.equal(right(placed), screen.x + screen.width);
 });
 
-// Multi-monitor: the screen rect does not start at the origin, and every bound has to be
-// expressed relative to it or tooltips land on the wrong output.
+// With multiple monitors, bounds not relative to the screen's origin would put tooltips on the
+// wrong output.
 test("respects a screen whose origin is not zero", () => {
     const secondary = { x: 1920, y: 0, width: 1920, height: 1080 };
     const placed = place(rect(1924, 500, 30, 30), size(200, 24), secondary, "above", gap);

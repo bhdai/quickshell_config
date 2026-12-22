@@ -12,12 +12,11 @@ import qs.modules.dashboard
 Scope {
     id: bar
 
-    // One dashboard for the session, not one per output: it owns an IPC target, and every
-    // bar's clock toggles the same surface.
+    // One dashboard for the session, because it owns an IPC target.
     //
-    // Not `id: dashboard`. TimeWidget has a property of that name, and an object's own
-    // scope wins over the file's ids — so `dashboard: dashboard` below would bind the
-    // widget to itself and leave it holding null.
+    // Not `id: dashboard`: TimeWidget has a property of that name, and an object's own
+    // properties win over file ids, so `dashboard: dashboard` below would bind to itself
+    // and stay null.
     Dashboard {
         id: dashboardPopup
     }
@@ -37,22 +36,14 @@ Scope {
         }
     }
 
-    // Stopgap for a defect in Quickshell's Hyprland singleton rather than in this config:
-    // the startup snapshot's removal pass deletes workspaces created by events that arrive
-    // while its reply is in flight, and switching workspace afterwards heals only the one
-    // dot you land on. Mechanism and measurements: bhdai/quickshell_config#119. Why the
-    // repair is unconditional, timed and lives here — rather than a sleep before launch, a
-    // `hyprctl reload` kick, or a patched Quickshell: bhdai/quickshell_config#123.
+    // Stopgap for a Quickshell defect: the removal pass of Hyprland's startup snapshot deletes
+    // workspaces created by events that arrive while the snapshot's reply is in flight.
     //
-    // The two stages must not share a tick. refreshToplevels() is an async request, so the
-    // `id = -1` ghosts it revives do not exist until its reply is parsed; refreshWorkspaces()
-    // is what backfills their real ids through the name fallback, and it can only write over
-    // entries that already exist. Issued from one handler the repair would hinge on the two
-    // replies parsing in issue order, which the singleton promises nowhere. 500 ms is a wide
-    // margin: request to parse measured 1-2 ms warm and 35-40 ms for the startup snapshot
-    // itself.
+    // The two stages must not share a tick. refreshToplevels() is asynchronous and revives the
+    // lost workspaces with `id = -1`; refreshWorkspaces() then fills in their real ids, but only
+    // for entries that already exist, and the order of the two replies is not guaranteed.
     //
-    // Delete this block once upstream fixes that removal pass. The defect is present in
+    // Delete both timers once upstream fixes the removal pass. The defect is present in
     // Quickshell v0.3.0 and on upstream master as of 2026-08-07.
     Timer {
         interval: 2000
@@ -91,16 +82,12 @@ Scope {
                 anchors.fill: parent
                 color: Appearance.colors.colBarBackground
 
-                // left section
                 RowLayout {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
                     anchors.leftMargin: 5
 
-                    // distro logo. The pill it used to sit in carried the horizontal padding
-                    // that keeps it off the screen edge and off the workspace dots, so that
-                    // margin moves here rather than disappearing with the container.
                     Text {
                         Layout.alignment: Qt.AlignVCenter
                         Layout.leftMargin: 7
@@ -116,7 +103,6 @@ Scope {
                     ActiveWindow {}
                 }
 
-                // middle section
                 RowLayout {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.verticalCenter: parent.verticalCenter
@@ -127,7 +113,6 @@ Scope {
                     }
                 }
 
-                // right section
                 RowLayout {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
@@ -143,11 +128,6 @@ Scope {
                     PowerButton {}
                 }
             }
-
-            // // bind Pipewire objects to ensure properties are available
-            // PwObjectTracker {
-            //     objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : []
-            // }
         }
     }
 }

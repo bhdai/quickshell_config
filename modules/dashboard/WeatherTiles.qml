@@ -8,15 +8,6 @@ import "dashboard_metrics.js" as Metrics
 import "weather_tile_geometry.js" as TileGeometry
 import "../../services/weather_format.js" as WeatherFormat
 
-/**
- * Current conditions as six tiles in a 3x2 grid. Three are plain; humidity, UV and the sun
- * encode their reading in the tile's shape, which is the only reason they get bespoke
- * geometry — the number is still there to be read either way.
- *
- * The labels are one word wherever a word will do; the symbol and what the tile draws say
- * the rest. That is editorial rather than forced — the tile leaves around 120px beside the
- * header glyph, which "Precipitation" and "Sunrise & sunset" would both now fit inside.
- */
 GridLayout {
     id: root
 
@@ -29,10 +20,8 @@ GridLayout {
         Layout.fillHeight: true
         symbol: "device_thermostat"
         label: "Feels like"
-        // The degree sign goes with the number for the same reason the percent sign does on
-        // the humidity tile: it is a mark on the reading, not a unit standing beside it. In
-        // the small-unit slot it sets a third the figure's size and low on the baseline,
-        // where against a 48px numeral it reads as a full stop.
+        // The degree sign is part of the figure, because in the small unit slot it reads as a
+        // full stop.
         figure: WeatherFormat.formatTemperature(Weather.apparentTemperature) + "°"
         unit: ""
         caption: WeatherFormat.apparentCaption(Weather.apparentTemperature, Weather.temperature)
@@ -43,17 +32,11 @@ GridLayout {
         Layout.fillHeight: true
         symbol: "water_drop"
         label: "Humidity"
-        // The percent sign belongs to the number rather than sitting beside it as a unit:
-        // "71" and "%" are one reading, and the tile's small-unit slot would set the sign a
-        // size down and half a line off the baseline.
         figure: WeatherFormat.formatPercent(Weather.humidity) + "%"
         unit: ""
-        // The dew point chip below occupies the caption's row and interprets the figure in
-        // its place.
+        // The dew point below takes the caption's place.
         caption: ""
 
-        // The tile fills to the reading, so the number has a second, wordless statement of
-        // itself; the wave is what stops a flat block from reading as a progress bar.
         backdrop: HumidityWave {
             anchors.fill: parent
             cornerRadius: Appearance.rounding.small
@@ -61,16 +44,13 @@ GridLayout {
             level: Weather.hasData ? TileGeometry.waterLevel(Weather.humidity) : 0
         }
 
-        // Dew point rather than a "humid"/"dry" word: relative humidity alone does not say
-        // how much water is actually in the air, and the dew point does.
+        // Dew point, because relative humidity alone does not say how much water is in the air.
         Row {
             anchors.left: parent.left
             anchors.bottom: parent.bottom
             spacing: 5
             visible: Weather.hasData
 
-            // Round rather than a pill: a circle reads as a token carrying its own reading,
-            // where a pill sized to its text would read as the caption the other tiles have.
             Rectangle {
                 width: Math.max(dewPoint.implicitWidth, dewPoint.implicitHeight) + 6
                 height: width
@@ -107,8 +87,6 @@ GridLayout {
         unit: "km/h"
         caption: WeatherFormat.windCaption(Weather.windDirection)
 
-        // The needle is the tile's own reading of the bearing, so the direction is legible
-        // without parsing the caption.
         Item {
             anchors.right: parent.right
             anchors.top: parent.top
@@ -127,8 +105,8 @@ GridLayout {
             Shape {
                 anchors.fill: parent
                 preferredRendererType: Shape.CurveRenderer
-                // A meteorological bearing is where the wind comes *from*, and QML's y
-                // grows downward, so 0° must point down-screen for a northerly.
+                // The bearing the wind comes from. The needle is symmetric, so it shows only
+                // the axis and the caption gives the direction.
                 rotation: Weather.windDirection
                 ShapePath {
                     strokeWidth: 3
@@ -165,8 +143,7 @@ GridLayout {
         unit: ""
         caption: WeatherFormat.describeUv(Weather.uvIndex)
 
-        // The eleven-point WHO scale as five dots: the lit run says which band the reading
-        // sits in, which is the fact a bare "7" leaves you to look up.
+        // One dot for each WHO exposure band.
         Row {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
@@ -194,13 +171,9 @@ GridLayout {
         label: "Sun"
         figure: ""
         unit: ""
-        // The two clock times are the footer below, laid out one per line with its own glyph.
+        // The sunrise and sunset times below take the caption's place.
         caption: ""
 
-        // The ridge is the whole daylight span and the sun is now, so how much of the day is
-        // left reads as a distance along it rather than as a subtraction of two clock times.
-        // Full bleed, because the horizon has to cut the tile rather than sit in a box drawn
-        // inside it — the times below read as standing on the ground that way.
         backdrop: SunPath {
             anchors.fill: parent
             cornerRadius: Appearance.rounding.small
@@ -215,8 +188,7 @@ GridLayout {
             spacing: 1
             visible: Weather.hasData
 
-            // Bold and on the surface's own foreground rather than the subtext tone the
-            // captions use: these two sit over the terrain, not over a flat tile.
+            // Bolder than a caption because these sit over the terrain.
             Repeater {
                 model: [
                     {

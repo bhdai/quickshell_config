@@ -19,10 +19,9 @@ Item {
     signal closeClicked()
     signal expandClicked()
 
-    // Helper: Determine if image value is a real image (not an icon name/file)
+    // Whether a notification's image field holds a picture rather than an icon name or icon file.
     function isRealImage(imageValue: string): bool {
         if (!imageValue) return false;
-        // SVG files in icon directories are icons, not real images - should show in header
         if (imageValue.endsWith(".svg") && imageValue.includes("/icons/")) return false;
         if (imageValue.startsWith("image://qsimage/")) return true;
         if (imageValue.startsWith("file://")) return true;
@@ -46,7 +45,6 @@ Item {
             anchors.margins: root.compact ? 2 : 5
             spacing: 0
 
-            // header Section
             RowLayout {
                 visible: root.showHeader
                 Layout.fillWidth: true
@@ -59,35 +57,29 @@ Item {
                     implicitWidth: 20
                     implicitHeight: 20
 
-                    // Show app icon if available and loads successfully
                     IconImage {
                         id: appIconImage
                         anchors.fill: parent
                         source: {
                             if (!root.notif) return "";
-                            // Priority 1: appIcon from notification
                             if (root.notif.appIcon) {
                                 let resolved = Quickshell.iconPath(root.notif.appIcon, true);
                                 if (resolved) return resolved;
                             }
-                            // Priority 2: icon/svg in image field (not a real image like screenshot)
                             if (root.notif.image && !root.isRealImage(root.notif.image)) {
                                 let imagePath = root.notif.image;
-                                // Handle SVG icon file paths directly (only from icon directories)
                                 if (imagePath.endsWith(".svg") && imagePath.includes("/icons/")) {
                                     if (imagePath.startsWith("/")) {
                                         return "file://" + imagePath;
                                     }
                                     return imagePath;
                                 }
-                                // Try icon name resolution
                                 let resolved = Quickshell.iconPath(imagePath, true);
                                 if (resolved) return resolved;
                             }
-                            // Priority 3: use AppSearch.guessIcon for robust resolution
                             if (root.notif.appName) {
                                 let guessed = AppSearch.guessIcon(root.notif.appName);
-                                // Reject generic fallback icons - we prefer our own fallback
+                                // Generic icons are rejected in favour of the fallback icon below.
                                 if (guessed && guessed !== "image-missing" && guessed !== "application-x-executable") {
                                     return Quickshell.iconPath(guessed, true);
                                 }
@@ -98,7 +90,6 @@ Item {
                         visible: status === Image.Ready
                     }
 
-                    // Show fallback icon if app icon not provided or failed to load
                     CustomIcon {
                         id: fallbackIcon
                         anchors.fill: parent
@@ -118,7 +109,6 @@ Item {
                     font.pointSize: 10
                 }
 
-                // Group count badge (shown when part of a group with count > 1)
                 Rectangle {
                     visible: root.groupCount > 1
                     Layout.leftMargin: 4
@@ -139,7 +129,7 @@ Item {
 
                 Item {
                     Layout.fillWidth: true
-                } // spacer
+                }
 
                 Text {
                     id: timeDisplay
@@ -167,7 +157,6 @@ Item {
                             } else if (diffDays < 7) {
                                 return diffDays + "d ago";
                             } else {
-                                // for older notifications, show the date
                                 return Qt.formatDateTime(notifTime, "MMM d");
                             }
                         }
@@ -175,7 +164,6 @@ Item {
                     }
                 }
 
-                // Expand/collapse chevron for groups
                 MouseArea {
                     id: expandChevronButton
                     visible: root.showExpandChevron
@@ -221,7 +209,6 @@ Item {
                 }
             }
 
-            // separator
             Rectangle {
                 visible: root.showHeader
                 Layout.fillWidth: true
@@ -230,7 +217,6 @@ Item {
                 opacity: 0.2
             }
 
-            // content section
             RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: root.compact ? 0 : 8
@@ -256,40 +242,32 @@ Item {
                                 if (!root.compact && root.notif && root.notif.image) {
                                     let imagePath = root.notif.image;
 
-                                    // Handle image://qsimage/ URLs (actual notification images from D-Bus)
                                     if (imagePath.startsWith("image://qsimage/")) {
                                         return imagePath;
                                     }
 
-                                    // Handle image://icon/ prefix (some apps use this format)
+                                    // Some apps use this prefix, with either an icon name or a file path.
                                     if (imagePath.startsWith("image://icon/")) {
                                         const stripped = imagePath.replace("image://icon/", "");
-                                        // Check if stripped value is an icon name (no path separator)
                                         if (!stripped.includes("/")) {
                                             return Quickshell.iconPath(stripped, "");
                                         }
-                                        // It's a file path, convert to file:// URL
                                         if (stripped.startsWith("~/"))
                                             return "file://" + stripped.replace("~", Quickshell.homePath);
                                         return "file://" + stripped;
                                     }
 
-                                    // Detect if image is actually an icon name (no path separators or schemes)
-                                    // Some apps (SafeEyes, fish) put icon names in the image field
+                                    // Some apps (SafeEyes, fish) put an icon name in the image field.
                                     if (!imagePath.includes("/") && !imagePath.includes("://")) {
-                                        // It's likely an icon name, resolve it via Quickshell.iconPath()
                                         return Quickshell.iconPath(imagePath, "");
                                     }
 
-                                    // handle normal "~/" paths
                                     if (imagePath.startsWith("~/"))
                                         return "file://" + imagePath.replace("~", Quickshell.homePath);
 
-                                    // handle already-valid file URLs
                                     if (imagePath.startsWith("file://"))
                                         return imagePath;
 
-                                    // default case (could be a direct path)
                                     return imagePath;
                                 }
                                 return "";
@@ -301,20 +279,14 @@ Item {
                             antialiasing: true
                             asynchronous: true
                             visible: source !== ""
-
-                            // Component.onCompleted: {
-                            //     console.log("Notification image source:", notificationImage.source);
-                            // }
                         }
                     }
                 }
 
-                // right column: summary & body
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: root.compact ? 0 : 3
 
-                    // Compact mode: summary + body preview on one line
                     RowLayout {
                         visible: root.compact
                         Layout.fillWidth: true
@@ -343,7 +315,6 @@ Item {
                         }
                     }
 
-                    // Normal mode: summary
                     Text {
                         visible: !root.compact
                         text: root.notif ? root.notif.summary : ""
@@ -355,7 +326,6 @@ Item {
                         Layout.fillWidth: true
                     }
 
-                    // Normal mode: body
                     Text {
                         visible: !root.compact
                         text: root.notif ? Notifications.styledBody(root.notif.body) : ""

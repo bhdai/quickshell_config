@@ -8,9 +8,6 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
 
-/**
- * SearchItem - A selectable result item in the launcher
- */
 RippleButton {
     id: root
 
@@ -128,7 +125,6 @@ RippleButton {
         anchors.leftMargin: root.horizontalMargin + root.buttonHorizontalPadding
         anchors.rightMargin: root.horizontalMargin + root.buttonHorizontalPadding
 
-        // Icon
         Loader {
             id: iconLoader
             active: true
@@ -186,7 +182,6 @@ RippleButton {
             }
         }
 
-        // Main text
         ColumnLayout {
             id: contentColumn
             Layout.fillWidth: true
@@ -232,7 +227,6 @@ RippleButton {
                 }
             }
             
-            // Clipboard image preview
             Loader {
                 active: root.isClipboardImage
                 visible: root.isClipboardImage
@@ -248,7 +242,6 @@ RippleButton {
             }
         }
 
-        // Action text
         Text {
             Layout.fillWidth: false
             visible: root.hovered || root.focus
@@ -258,7 +251,6 @@ RippleButton {
             text: root.itemClickActionName
         }
 
-        // Action buttons
         RowLayout {
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: root.buttonVerticalPadding
@@ -282,7 +274,6 @@ RippleButton {
 
                     contentItem: Item {
                         anchors.centerIn: parent
-                        // CustomIcon for Asset icons (SVG from assets/icons)
                         Loader {
                             anchors.centerIn: parent
                             active: actionButton.actionIconType === LauncherSearchResult.IconType.Asset
@@ -291,11 +282,9 @@ RippleButton {
                                 width: 20
                                 height: 20
                                 colorize: true
-                                // Use powerButton color for Delete action, same as notification clear button
                                 color: actionButton.actionName === "Delete" ? Appearance.colors.colPowerButton : Appearance.m3colors.m3onSurface
                             }
                         }
-                        // MaterialSymbol for Material icons
                         Loader {
                             anchors.centerIn: parent
                             active: actionButton.actionIconType === LauncherSearchResult.IconType.Material || actionButton.actionIconName === ""
@@ -305,7 +294,6 @@ RippleButton {
                                 color: Appearance.m3colors.m3onSurface
                             }
                         }
-                        // IconImage for System icons
                         Loader {
                             anchors.centerIn: parent
                             active: actionButton.actionIconType === LauncherSearchResult.IconType.System && actionButton.actionIconName !== ""

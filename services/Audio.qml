@@ -14,16 +14,15 @@ Singleton {
     property PwNode sink: Pipewire.defaultAudioSink
     property PwNode source: Pipewire.defaultAudioSource
 
-    // Port availability lives in PulseAudio's view of a sink, not on the PipeWire node, so it
-    // is read through pactl. Read once at startup so the first open of a picker is already
-    // filtered; the picker refreshes it while it is open, since plugging in a cable changes a
-    // port and nothing in the node list.
+    // Port availability is exposed by PulseAudio and not on the PipeWire node, so it is read
+    // through pactl. Plugging in a cable does not change the node list, so a picker has to call
+    // refreshOutputAvailability() while it is open.
     property var sinkAvailability: ({})
     readonly property var outputs: AudioNodes.listedOutputs(Pipewire.nodes.values, root.sinkAvailability, root.sink)
     readonly property var appStreams: Pipewire.nodes.values.filter(node => AudioNodes.isAppStream(node))
 
-    // The node getters below read volume and properties, which PipeWire only fills in for a node
-    // something tracks: callers hold a PwObjectTracker over the nodes they show.
+    // PipeWire fills in volume and properties only for tracked nodes, so callers must hold a
+    // PwObjectTracker over the nodes they pass to the getters below.
     function setOutput(node: PwNode): void {
         Pipewire.preferredDefaultAudioSink = node;
     }
@@ -33,7 +32,7 @@ Singleton {
             availabilityProc.running = true;
     }
 
-    // Resolves a row from AudioNodes.nodeRows back to its live node, or null once it is gone.
+    // Resolves a row from nodeRows() to its live node, or null once it is gone.
     function nodeFor(id: int, name: string): PwNode {
         return Pipewire.nodes.values.find(node => node.id === id && node.name === name) ?? null;
     }
@@ -70,10 +69,9 @@ Singleton {
         }
     }
     
-    // Cached volume that gets updated properly
+    // Cached because the sink's own volume can read NaN; volumeRecoveryTimer then polls it.
     property real sinkVolume: 0
     
-    // Helper to get current volume, filtering NaN
     function getCurrentVolume(): real {
         const vol = sink?.audio?.volume ?? 0;
         return isNaN(vol) ? 0 : vol;
@@ -81,7 +79,7 @@ Singleton {
     
     property string symbol: ready && sink?.audio ? (sink.audio.muted ? "audio-volume-muted-symbolic" : (sinkVolume > 0.7 ? "audio-volume-high-symbolic" : sinkVolume > 0.3 ? "audio-volume-medium-symbolic" : sinkVolume > 0.0 ? "audio-volume-low-symbolic" : "audio-volume-muted-symbolic")) : "audio-volume-muted-symbolic"
     readonly property bool sinkProtectionEnabled: false
-    readonly property real hardMaxValue: 2.00 // Absolute maximum volume (200%) - prevents extreme over-amplification
+    readonly property real hardMaxValue: 2.00
 
     onReadyChanged: {
         if (ready) {
@@ -94,7 +92,6 @@ Singleton {
         refreshOutputAvailability();
     }
     
-    // Timer to recover from NaN volume state (poll for up to 5 seconds)
     Timer {
         id: volumeRecoveryTimer
         interval: 100
@@ -123,7 +120,6 @@ Singleton {
         property bool lastReady: false
         property real lastVolume: 0
         function onVolumeChanged() {
-            // Guard against null audio object
             if (!sink?.audio) {
                 lastReady = false;
                 lastVolume = 0;
@@ -132,19 +128,15 @@ Singleton {
 
             const newVolume = sink.audio.volume;
 
-            // NaN/undefined check runs FIRST, regardless of protection setting
             if (isNaN(newVolume) || newVolume === undefined || newVolume === null) {
                 lastReady = false;
                 lastVolume = 0;
-                // Start recovery timer when we get NaN
                 volumeRecoveryTimer.restart()
                 return;
             }
 
-            // Update the cached sinkVolume
             root.sinkVolume = newVolume;
 
-            // Hard max enforcement - always runs as safety net
             if (newVolume > root.hardMaxValue) {
                 sink.audio.volume = root.hardMaxValue;
                 root.sinkProtectionTriggered("Exceeded hard max");
@@ -153,7 +145,6 @@ Singleton {
                 return;
             }
 
-            // Protection system (optional)
             if (!root.sinkProtectionEnabled) {
                 lastVolume = newVolume;
                 return;

@@ -3,13 +3,9 @@ import QtQuick
 import qs.modules.common.widgets
 
 /**
- * Builds the battery body in each power state and reports the glyph and fill it chose and the
- * width it took, which is the part `tests/battery-glyph.test.mjs` cannot reach: that the rule
- * is wired to the drawing, that the fill resolves to real palette colours, and that a body
- * whose glyph overhangs still measures as the body alone.
- *
- * States are set as literals rather than read off Battery, so the run does not depend on what
- * the machine's own battery happens to be doing.
+ * Builds the battery body in each power state and reports its glyph, fill and width. States are
+ * literals rather than read from Battery, so the run does not depend on the machine's own
+ * battery.
  */
 ShellRoot {
     FloatingWindow {

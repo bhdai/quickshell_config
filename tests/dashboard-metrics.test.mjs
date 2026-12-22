@@ -19,8 +19,6 @@ test("the chrome is what the card adds around whatever pane is showing", () => {
     assert.equal(metrics.cardHeight(100), 100 + 2 * metrics.PAD + metrics.TABBAR_H + metrics.GAP);
 });
 
-// The point of per-destination sizing: every tab names its canvas, and the chrome around
-// them is the same.
 test("each destination names its own canvas", () => {
     assert.equal(metrics.CALENDAR_PANE_W, 872);
     assert.equal(metrics.CALENDAR_PANE_H, 428);
@@ -49,8 +47,6 @@ test("the transition track gives every destination its fixed-width segment", () 
     assert.equal(metrics.TRACK_W, 2420);
 });
 
-// Four cards on one canvas, so the pane is divided rather than filled: the two rows and the
-// two cards in the top row have to come out at the pane's own edges, gaps included.
 test("the performance cards divide the pane they sit on", () => {
     assert.equal(metrics.CARD_GAP, 12);
     assert.equal(metrics.PERFORMANCE_ROW_H, 208);
@@ -69,8 +65,6 @@ test("the CPU card is the top-left of the performance pane", () => {
     });
 });
 
-// Equal status with CPU is the point of the top row, so the two share a height and a width
-// and differ only in which side of the gap they start on.
 test("the memory card is the top-right of the performance pane", () => {
     assert.deepEqual(metrics.PERFORMANCE_CARD.memory, {
         x: 442,
@@ -84,9 +78,7 @@ test("the memory card is the top-right of the performance pane", () => {
     assert.equal(memory.x + memory.width, metrics.PERFORMANCE_PANE_W);
 });
 
-// The bottom row is the uneven one: two volatile series need the horizontal room more than
-// a number that moves on the scale of hours does, so the widths are named here rather than
-// halved out of the pane.
+// Two volatile series need the horizontal room more than a slow-moving storage figure does.
 test("the network card is the wide half of the performance pane's bottom row", () => {
     assert.deepEqual(metrics.PERFORMANCE_CARD.network, {
         x: 0,
@@ -101,8 +93,7 @@ test("the network card is the wide half of the performance pane's bottom row", (
     assert.ok(network.width > metrics.PERFORMANCE_TOP_CARD_W);
 });
 
-// The compact one, because it is the only card with no plot on it: a current-only reading
-// needs a figure's width, not a minute's.
+// The only card with no plot, so it needs a figure's width.
 test("the storage card is what the network card leaves of the bottom row", () => {
     assert.deepEqual(metrics.PERFORMANCE_CARD.storage, {
         x: 592,
@@ -124,8 +115,6 @@ test("the calendar body is the pane under a full-width 72px header", () => {
     assert.equal(metrics.CALENDAR_PANE_H, metrics.HEADER_H + metrics.GAP + metrics.BODY_H);
 });
 
-// Six tiles in three columns of two, square. The tile edge is what the tile column's width
-// and the body's height are both built from, so it is the one number that can be moved.
 test("the 3x2 tile grid comes out square", () => {
     assert.equal(metrics.TILE, 168);
     assert.equal(metrics.COL_GAP, 12);
@@ -143,8 +132,6 @@ test("the calendar column keeps its width and the tiles take the rest", () => {
     assert.equal(metrics.CALENDAR_COL_W + metrics.COL_GAP + metrics.TILE_COL_W, metrics.CALENDAR_PANE_W);
 });
 
-// Grid A of the accepted prototype, now read the other way round: the cell is declared and
-// the destination is as wide as four of them.
 test("the wallpaper pane is exactly the 4x4 of 160x100 cells it shows", () => {
     assert.equal(metrics.GRID_COLUMNS, 4);
     assert.equal(metrics.GRID_ROWS, 4);
@@ -174,8 +161,8 @@ test("the transition lifecycle is observable through read-only card properties",
     assert.match(card, /readonly property Item indicatorItem: tabBar\.indicatorItem/);
 });
 
-// The card is chrome around the pane. A card that took its size from anything else would put
-// the destinations back on one shared canvas.
+// Sizing the card from anything but the pane would put every destination back on one shared
+// canvas.
 test("the card follows the pane", () => {
     const card = read(dashboardDir, "DashboardCard.qml");
 
@@ -184,15 +171,12 @@ test("the card follows the pane", () => {
     assert.match(card, /implicitHeight: Metrics\.cardHeight\(Metrics\.CANVAS\[transitionState\.destination\]\.height\)/);
 });
 
-// The window is the one thing that must not follow the card: a layer surface bound to an
-// animating size is re-committed and re-centred every frame, which shows as a flicker around
-// the edges. It is fixed at the largest destination, and the mask is what stops the resulting
-// transparent border from eating the clicks that dismiss the dashboard.
+// A layer surface bound to an animating size is re-committed and re-centred every frame, which
+// flickers around the edges. The mask stops the window's transparent border from eating the
+// clicks that dismiss the dashboard.
 test("the window holds still at the largest destination and masks to the card", () => {
     assert.equal(metrics.WINDOW_W, Math.max(metrics.cardWidth(metrics.CALENDAR_PANE_W), metrics.cardWidth(metrics.WALLPAPER_PANE_W), metrics.cardWidth(metrics.PERFORMANCE_PANE_W)) + 2 * metrics.MARGIN);
     assert.equal(metrics.WINDOW_H, Math.max(metrics.cardHeight(metrics.CALENDAR_PANE_H), metrics.cardHeight(metrics.WALLPAPER_PANE_H), metrics.cardHeight(metrics.PERFORMANCE_PANE_H)) + 2 * metrics.MARGIN);
-    // The calendar is now the widest destination; before the tiles went three abreast the
-    // wallpaper grid was, so this is the tab whose card the window is cut to.
     assert.equal(metrics.WINDOW_W, 916);
     assert.equal(metrics.WINDOW_H, 544);
 
@@ -207,9 +191,8 @@ test("the window holds still at the largest destination and masks to the card", 
     assert.match(panel, /WlrLayershell\.namespace: "quickshell:dashboard"/);
 });
 
-// Between destinations the card resizes; within one it must not. A pane that took its size
-// from its content would put the card on a spring — a month with a sixth row, a longer
-// condition string or a sparse library would each move it.
+// A pane sized from its content would resize the card for a longer condition string or a sparse
+// library.
 test("a pane takes the canvas its destination named rather than growing to its content", () => {
     assert.match(read(dashboardDir, "DashboardPane.qml"), /implicitWidth: Metrics\.CANVAS\.dashboard\.width\b/);
     assert.match(read(dashboardDir, "DashboardPane.qml"), /implicitHeight: Metrics\.CANVAS\.dashboard\.height\b/);
@@ -219,8 +202,7 @@ test("a pane takes the canvas its destination named rather than growing to its c
     assert.match(read(dashboardDir, "PerformancePane.qml"), /implicitHeight: Metrics\.CANVAS\.performance\.height\b/);
 });
 
-// The window is sized from CANVAS, so a destination the map does not know about is one the
-// window was never sized for. Every tab the card can build has to have an entry.
+// The window is sized from CANVAS, so it would not be sized for a destination missing from it.
 test("every destination the card can reach names a canvas", () => {
     const card = read(dashboardDir, "DashboardCard.qml");
     const reachable = [...card.matchAll(/case "(\w+)":/g)].map(([, name]) => name);
@@ -228,8 +210,8 @@ test("every destination the card can reach names a canvas", () => {
     assert.deepEqual(reachable.sort(), Object.keys(metrics.CANVAS).sort());
 });
 
-// The card is rebuilt on every open, so an ungated Behavior animates it up from nothing each
-// time rather than only between tabs.
+// The card is rebuilt on every open, so an ungated Behavior would animate it up from nothing
+// each time.
 test("the resize animates between destinations but not into the first one", () => {
     const card = read(dashboardDir, "DashboardCard.qml");
 

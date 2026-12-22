@@ -4,12 +4,8 @@ import qs.modules.common.widgets
 import "dashboard_metrics.js" as Metrics
 
 /**
- * The Performance destination's inner card: the dashboard's existing card grammar — the
- * layer-1 surface at the small radius — under a filled symbol and a demibold title.
- *
- * Title and symbol keep their ordinary colours whatever the card is reporting. A reading in
- * warning state recolours itself and nothing else; a card that went red as a whole would say
- * the machine is in trouble when one of four numbers is.
+ * The Performance destination's card frame. Its title and symbol never take a warning colour;
+ * only the reading that crossed its threshold does.
  */
 Rectangle {
     id: root

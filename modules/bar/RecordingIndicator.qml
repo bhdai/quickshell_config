@@ -5,23 +5,18 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
-// A screen recording in the bar's status pill. Unlike its neighbours, which are standing
-// conditions rendered as a bare glyph, this is a capture running right now and worth
-// interrupting for -- so it carries a container of its own and a clock, and gives every
-// pixel back the moment the recording stops.
 Item {
     id: root
 
     readonly property color accent: Appearance.colors.colOnErrorContainer
 
-    // Animated separately from the width so the overshoot in expressiveFastSpatial cannot
-    // drive a negative width on the way out; the clamp below absorbs it and the pill still
-    // springs rather than sliding.
+    // expressiveFastSpatial overshoots, so on the way out this goes below zero and the width has
+    // to be clamped.
     property real progress: ScreenRecording.active ? 1 : 0
 
     implicitWidth: pill.implicitWidth * Math.max(0, progress)
     implicitHeight: pill.implicitHeight
-    // Excluded from the row -- and from its 8px spacing -- once fully closed.
+    // An invisible item also gives up its share of the row's spacing.
     visible: progress > 0.001
     opacity: Math.min(1, progress * 1.6)
     clip: true
@@ -55,9 +50,6 @@ Item {
                 color: root.accent
                 Layout.alignment: Qt.AlignVCenter
 
-                // A recording has nothing moving of its own, and a pill that never changes
-                // stops being read after the first minute. The clock beside this carries the
-                // information; the pulse is only here to hold peripheral vision.
                 SequentialAnimation on opacity {
                     running: ScreenRecording.active
                     loops: Animation.Infinite
@@ -77,9 +69,7 @@ Item {
             }
 
             Text {
-                // Monospaced so the pill keeps one width as the digits change. In a
-                // proportional face every 1 is narrower than every 0, and the whole row to
-                // the left of it would shuffle once a second.
+                // Monospaced so the row to the left does not shift as the digits change.
                 text: ScreenRecording.elapsedText
                 visible: ScreenRecording.hasClock
                 color: root.accent

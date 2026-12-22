@@ -6,12 +6,8 @@ import qs.services
 import "dashboard_metrics.js" as Metrics
 
 /**
- * One library thumbnail. Clicking it takes focus and asks the Wallpaper service to apply
- * `path`; the popup stays open and focus stays here.
- *
- * Applied is read back from what the service committed, never from what this tile asked
- * for. A tile that painted itself applied on click would be lying for as long as the decode
- * takes, and would go on lying if the decode failed.
+ * One library thumbnail. `applied` follows what the service has committed rather than what was
+ * clicked, because decoding takes time and can fail.
  */
 Item {
     id: root
@@ -26,8 +22,6 @@ Item {
     readonly property bool applied: root.path.length > 0 && root.path === Wallpaper.wallpaper
     readonly property bool pending: root.path.length > 0 && root.path === Wallpaper.pendingPath
 
-    // Set rather than implied: a row the library only half fills must leave the rest of that
-    // row empty rather than stretch the cells it does have.
     width: Metrics.CELL_W
     height: Metrics.CELL_H
 
@@ -73,8 +67,6 @@ Item {
     ClippingRectangle {
         anchors.fill: parent
         radius: Appearance.rounding.small
-        // Shows through until the decode lands, and stays visible behind an image whose
-        // aspect leaves the cell short of a full cover.
         color: Appearance.colors.colLayer2
 
         Image {
@@ -82,18 +74,16 @@ Item {
             source: Qt.resolvedUrl(root.path)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            // Both dimensions set, so a 5K JPEG costs a cell-sized texture instead of its
-            // full one, sixteen of them at a time. Doubled because the cell is small enough
-            // that a texel per logical pixel reads as soft on a scaled output.
+            // Both dimensions are set so that a large image decodes to a cell-sized texture.
+            // Doubled to stay sharp on scaled outputs.
             sourceSize.width: Metrics.CELL_W * 2
             sourceSize.height: Metrics.CELL_H * 2
         }
 
         Rectangle {
             anchors.fill: parent
-            // The opaque base rather than the layer role: the palette's own transparency
-            // would otherwise compound with this scrim's, and a scrim's job is to dim by a
-            // known amount.
+            // The opaque base colour, because the layer role's own transparency would compound
+            // with this opacity.
             color: Appearance.colors.colLayer0Base
             opacity: root.pending ? 0.55 : pointer.containsMouse ? 0.2 : 0
 
@@ -114,8 +104,8 @@ Item {
         }
     }
 
-    // The committed wallpaper. #96 allows it to be absent from the library entirely, so this
-    // is a ring a tile may have rather than a state the grid always shows somewhere.
+    // The committed wallpaper may be outside the library, in which case no tile shows this
+    // ring.
     Rectangle {
         anchors.fill: parent
         visible: root.applied

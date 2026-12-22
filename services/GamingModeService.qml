@@ -10,10 +10,8 @@ Singleton {
 
     property bool isActive: false
 
-    // The hyprctl eval below turns blur off compositor-wide. Translucent surfaces with nothing
-    // blurred behind them are just hard to read, so the shell's transparency has to collapse
-    // with it. A Binding rather than assignments in toggle() because isActive is also set by
-    // the startup probe and its retry, and all three paths have to move this together.
+    // Gaming mode disables blur compositor-wide, and translucent surfaces are hard to read without
+    // it. This is a Binding because the startup probe sets isActive as well as toggle().
     Binding {
         target: Appearance
         property: "reducedEffects"
@@ -44,8 +42,7 @@ Singleton {
                     return;
                 }
 
-                // hyprctl not ready yet or unexpected output.
-                // Default to off and retry shortly.
+                // hyprctl may not be ready yet, so ask again shortly.
                 service.isActive = false;
                 retryTimer.start();
             }

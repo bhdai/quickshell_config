@@ -8,25 +8,22 @@ import Quickshell
 import Quickshell.Services.Pipewire
 
 /**
- * The control center's sound panel: which device plays sound, and each app's volume.
- *
- * The control center builds this when the panel opens and destroys it when it closes, so the
- * node tracking and availability polling below run only while it is on screen.
+ * The control center destroys this panel when it closes, so the node tracking and availability
+ * polling below run only while it is on screen.
  */
 Item {
     id: root
 
     signal closePanel
 
-    // Everything the control center has left under its card.
     property real maxPanelHeight: 600
 
-    // Fixed rather than sized to the lists, for the same reason as the Bluetooth panel: apps
-    // start and stop streams while it is open, and the panel should not resize around them.
+    // Not sized to the lists: apps start and stop streams while the panel is open.
     implicitHeight: root.maxPanelHeight
 
-    // See Audio.nodeRows for why the lists hold primitives. The snapshot is taken a moment after
-    // the graph changes, so a node PipeWire is removing is gone before a delegate looks it up.
+    // See nodeRows in services/audio_nodes.js for why the lists hold primitives. The snapshot is taken a
+    // moment after the graph changes, so that a node PipeWire is removing is gone before a
+    // delegate looks it up.
     property var outputRows: []
     property var streamRows: []
 
@@ -51,7 +48,7 @@ Item {
         }
     }
 
-    // Plugging in HDMI or a jack changes a port, not the node list, so nothing else would notice.
+    // Plugging in HDMI or a jack changes a port, not the node list, so it has to be polled.
     Timer {
         interval: 5000
         running: true

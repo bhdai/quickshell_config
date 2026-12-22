@@ -7,10 +7,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-/**
- * CliphistImage - Displays a clipboard image entry from cliphist
- * Decodes the image to a temp file and displays it with optional blur
- */
+// Decodes a cliphist image entry to a temporary file and displays it, optionally blurred.
 Rectangle {
     id: root
     
@@ -25,7 +22,7 @@ Rectangle {
     property string imageDecodeFilePath: `${imageDecodePath}/${imageDecodeFileName}`
     property string source: ""
 
-    // Extract entry number from cliphist format: "123\t[[binary data...]]"
+    // cliphist entries look like "123\t[[binary data ... WxH ...]]".
     property int entryNumber: {
         if (!root.entry)
             return 0;
@@ -33,7 +30,6 @@ Rectangle {
         return match ? parseInt(match[1]) : 0;
     }
     
-    // Extract image dimensions from entry: "...WxH pixel...]"
     property int imageWidth: {
         if (!root.entry)
             return 0;
@@ -47,7 +43,6 @@ Rectangle {
         return match ? parseInt(match[2]) : 0;
     }
     
-    // Calculate scale to fit within max dimensions
     property real scale: {
         if (imageWidth === 0 || imageHeight === 0)
             return 1;
@@ -78,7 +73,6 @@ Rectangle {
         }
     }
 
-    // Cleanup on destruction
     Component.onDestruction: {
         if (root.imageDecodeFilePath) {
             Quickshell.execDetached(["bash", "-c", `[ -f '${root.imageDecodeFilePath}' ] && rm -f '${root.imageDecodeFilePath}'`]);
@@ -106,7 +100,6 @@ Rectangle {
         visible: !root.blur && root.source !== ""
     }
 
-    // Blur overlay for hidden images
     Loader {
         id: blurLoader
         active: root.blur && root.source !== ""
@@ -157,7 +150,6 @@ Rectangle {
         }
     }
     
-    // Loading indicator
     MaterialSymbol {
         anchors.centerIn: parent
         visible: root.source === "" && root.entry

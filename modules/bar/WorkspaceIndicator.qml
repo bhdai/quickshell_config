@@ -8,14 +8,12 @@ import "WorkspaceModel.js" as WorkspaceModel
 Item {
     id: root
 
-    // One bar per output, so the highlight is a question about this output. Hyprland's
-    // focused workspace and focused monitor are both global and would light the same dot on
-    // every display.
+    // Hyprland's focused workspace is global and would light the same dot on every output, so
+    // each bar asks about its own.
     required property ShellScreen screen
 
-    // The special visible on this monitor. Written by the `activespecial` handler below and
-    // by the startup seed read, and by nothing else — see the handler for why membership of
-    // `Hyprland.workspaces` cannot answer this question.
+    // The special workspace visible on this monitor. Written only by the `activespecial` handler
+    // and the startup seed below.
     property string specialName: ""
 
     readonly property int activeSize: 16
@@ -23,31 +21,25 @@ Item {
     readonly property int dotWidth: 18
     readonly property int slotSpacing: 3
     readonly property int stride: dotWidth + slotSpacing
-    // Measured from the widget's outer edge, so contentWidth covers the whole item and the
-    // bounds it reports cannot drift from the ones it paints.
     readonly property int padding: 10
     readonly property int pillWidth: Math.round(dotWidth * 1.2)
     readonly property int occupiedDotSize: Math.round(activeSize * 0.6)
     readonly property int emptyDotSize: Math.round(activeSize * 0.4)
     readonly property int overlayWidth: Math.round(activeSize * 1.25)
-    // MultiEffect's blur radius is in pixels of the source, so what carries over from
-    // end-4's 32 against a 26 px button is that ~1.23 ratio, not the number. Oversized on
-    // purpose: the row is meant to become an unreadable smear, not a soft-focus row.
+    // MultiEffect's blur radius is in source pixels. It is oversized so that the row becomes an
+    // unreadable smear rather than looking slightly out of focus.
     readonly property int specialBlurMax: Math.round(dotWidth * 1.23)
 
-    // One driver for the whole treatment — the row's blur and scale and the overlay's
-    // opacity — so the two halves cannot disagree about how far along they are. The pointer
-    // suppressing it is the peek, and it changes no compositor state: this widget reports
-    // the special, it does not operate it.
+    // Drives the row's blur and scale and the overlay's opacity together. Hovering suppresses it,
+    // so the row can be read while a special is raised.
     property real specialReveal: (workspaceRow.special.visible && !peekHover.hovered) ? 1 : 0
 
     Behavior on specialReveal {
         animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
     }
 
-    // The marshalling into plain data has to happen inside this binding. Hoisted into a
-    // JS variable first, QML stops tracking the live Hyprland objects it reads and the row
-    // freezes at whatever it held when the binding last ran.
+    // The live Hyprland objects have to be read inside this binding. If they are first collected
+    // into a JS variable, QML stops tracking them and the row freezes.
     readonly property var workspaceRow: WorkspaceModel.workspaceModel({
         workspaces: Hyprland.workspaces.values.map(workspace => ({
                     id: workspace.id,
@@ -75,19 +67,15 @@ Item {
     Behavior on implicitWidth {
         NumberAnimation {
             duration: Appearance.animation.elementMove.duration
-            // Qt reads `bezierCurve` only when the type says BezierSpline. Appearance
-            // already spells that enum on every token that carries a curve, so this names
-            // one there rather than reaching into the Easing namespace for itself.
+            // Qt ignores `bezierCurve` unless the easing type is BezierSpline, which this token is.
             easing.type: Appearance.animation.elementMoveSlow.type
             easing.bezierCurve: Appearance.animation.expressiveFastSpatial
         }
     }
 
-    // Special visibility arrives on both edges and names its monitor: "special:quake,eDP-1"
-    // on show, ",eDP-1" on hide. That is the whole per-monitor answer for one string split
-    // per event. It cannot be read off `Hyprland.workspaces` instead: a special sits in that
-    // list whenever it holds windows whether or not it is on screen, reports active: false
-    // while visible, and lingers there for ~250 ms after a hide.
+    // Visibility has to come from this event. `Hyprland.workspaces` lists a special whenever it
+    // holds windows, shown or not, reports active: false while it is visible, and keeps it for
+    // about 250 ms after a hide.
     Connections {
         target: Hyprland
 
@@ -101,37 +89,27 @@ Item {
         }
     }
 
-    // A special already raised when the shell starts emits no event, and there is no replay
-    // to ask for. This matters far more for hot reload — every file save, during development
-    // — than for cold start.
+    // A special already raised when the shell starts or hot-reloads emits no event.
     Component.onCompleted: Hyprland.refreshMonitors()
 
     Timer {
-        // `HyprlandMonitor` carries no specialWorkspace property on Quickshell 0.3.0, so the
-        // name only exists on the raw IPC object, and that object is still the pre-refresh
-        // snapshot for roughly 250 ms after the request goes out. Qt.callLater is far too
-        // short to see the reply.
+        // Quickshell 0.3.0 has no specialWorkspace property on `HyprlandMonitor`, so the name is
+        // read from the raw IPC object, which stays stale for roughly 250 ms after the refresh
+        // request. Qt.callLater is too short.
         interval: 300
         running: true
         onTriggered: {
-            // Seeds a name, never clears one: clearing belongs to the event stream, and a
-            // read that raced a hide would otherwise resurrect a special already gone.
+            // Never clears a name: this read can be older than what the events have reported.
             const seeded = Hyprland.monitorFor(root.screen)?.lastIpcObject?.specialWorkspace?.name ?? "";
             if (seeded !== "")
                 root.specialName = seeded;
         }
     }
 
-    // A handler rather than a MouseArea over the row: the per-dot areas underneath stay
-    // clickable and keep their own hover state, which a covering MouseArea would take.
+    // A MouseArea over the row would take hover and clicks away from the per-dot areas.
     HoverHandler {
         id: peekHover
     }
-
-    // No background of its own. A colLayer1 stadium at this height read as a smaller
-    // container beside the bar's others rather than as one of them, so the row sits
-    // directly on the bar. The vertical padding stays: it is what keeps the dots off the
-    // bar's edges and what the hover state layer needs room for.
 
     Item {
         id: row
@@ -140,14 +118,9 @@ Item {
         width: root.rowGeometry.contentWidth
         height: root.activeSize
 
-        // The row shrinking as it blurs is what reads as "this went behind something"
-        // rather than "this went out of focus".
         scale: 1 - 0.08 * root.specialReveal
 
-        // Off entirely while nothing is raised: layering costs a texture and a render pass
-        // per frame, and this row animates. Urgent blurs with everything else — peek is how
-        // you read it — because lifting it out would need a third sibling carrying its own
-        // slot arithmetic.
+        // Layering costs a texture and a render pass per frame while the row animates.
         layer.enabled: root.specialReveal > 0
         layer.effect: MultiEffect {
             source: row
@@ -157,12 +130,9 @@ Item {
         }
 
         Repeater {
-            // A constant count rather than the row's length. A Repeater over an array model
-            // destroys and rebuilds every delegate when that array is reassigned, and each
-            // rebuilt slot restarts its entry fade from zero — so the whole row blinked
-            // every time a workspace was created or destroyed, which is every time an app
-            // opens on an empty workspace past the floor. The ceiling is the most slots the
-            // model can ever hand back, so the delegates outlive any row length.
+            // A constant count, because a Repeater over an array rebuilds every delegate when the
+            // array is reassigned. Each rebuilt slot would restart its fade, so the whole row would
+            // blink whenever a workspace is created or destroyed.
             model: WorkspaceModel.MAX_SLOTS
 
             delegate: Item {
@@ -170,29 +140,24 @@ Item {
 
                 required property int index
 
-                // Null past the end of the row. Every binding below reads through that
-                // rather than the delegate being torn down when the row shrinks.
+                // Null past the end of the row, since the delegates outlive a shrinking row.
                 readonly property var entry: root.workspaceRow.slots[index] ?? null
 
                 x: root.padding + index * root.stride
                 width: root.dotWidth
                 height: root.activeSize
 
-                // A slot that appears because the row grew arrives rather than pops, and one
-                // that leaves because it shrank departs the same way.
                 opacity: entry ? 1 : 0
-                // Off entirely once faded out: an opacity-zero Item still takes clicks and
-                // hover, and these sit past the widget's own width, which does not clip.
+                // An opacity-zero Item still takes clicks and hover, and these slots sit past the
+                // widget's own width, which does not clip.
                 visible: opacity > 0
 
                 Behavior on opacity {
                     animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
                 }
 
-                // An M3 state layer behind the dot rather than a recolour of it: hover and
-                // active used to be the same colour, so you could not tell what the pointer
-                // was over from what the compositor was showing. Keyed to layer 0 because
-                // that is the surface it now sits on — the row has no container of its own.
+                // A separate state layer rather than a recolour of the dot, so that hover cannot be
+                // mistaken for the active workspace.
                 Rectangle {
                     anchors.centerIn: parent
                     width: root.activeSize
@@ -231,24 +196,19 @@ Item {
 
                     anchors.fill: parent
                     hoverEnabled: true
-                    // The model's slot ids run 1..n contiguously, so the ordinal is the
-                    // index and needs no lookup. Reading it off `entry` instead would have
-                    // to answer for a slot clicked during the fade it leaves on, which has
-                    // no entry left and is still the workspace you pointed at.
+                    // Slot ids run 1..n, so the index gives the id. `entry` is already null for a slot
+                    // clicked while it is fading out.
                     onClicked: Hyprland.dispatch(WorkspaceModel.focusCommand(slot.index + 1))
                 }
             }
         }
 
-        // Declared after the slots so it covers the active dot, which is the mark — #120
-        // chose no knocked-out shape on the pill.
+        // Declared after the slots so that it covers the active dot.
         Rectangle {
             x: root.rowGeometry.pillX
             width: root.pillWidth
             height: root.activeSize
             radius: Appearance.rounding.full
-            // -1 is the model's single "nowhere to point": no workspaces at all, an active
-            // workspace missing from the list, or an active id past the ceiling.
             visible: root.workspaceRow.activeIndex >= 0
             color: {
                 const index = root.workspaceRow.activeIndex;
@@ -267,9 +227,8 @@ Item {
         }
     }
 
-    // A sibling of the row, centred over it, feeding nothing: the widget is exactly as wide
-    // with a special raised as without, which is what makes this treatment cost zero
-    // horizontal pixels on a 40 px bar.
+    // Centred over the row without contributing to its size, so raising a special does not change
+    // the widget's width.
     Rectangle {
         id: specialOverlay
 

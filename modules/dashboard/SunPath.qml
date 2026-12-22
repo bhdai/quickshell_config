@@ -4,28 +4,20 @@ import qs.modules.common.functions
 import "weather_tile_geometry.js" as TileGeometry
 
 /**
- * The sun tile's landscape, painted under the whole tile rather than inside its padding: sky
- * over ground, one ridge crossing both, and the sun sitting on the ridge. Sized to the whole
- * tile, so `cornerRadius` has to be the tile's own radius — the ground runs into the corners
- * and is clipped by them.
- *
- * The colours are read here rather than passed in: there are five of them, and every one is a
- * fixed role, so a caller could only ever hand back what this would have picked anyway. Each
- * is a property so that a palette change raises a signal and repaints.
+ * The sun tile's landscape: sky, ridge, ground and the sun on the ridge. It covers the whole
+ * tile and is clipped to it, so `cornerRadius` must be the tile's own radius. The colours are
+ * properties so that a palette change triggers a repaint.
  */
 Canvas {
     id: root
 
-    // A weather_tile_geometry.js sunTrack(): 0 at sunrise, 1 at sunset, unclamped either
-    // side, because outside that range there is no sun to draw.
+    // From TileGeometry.sunTrack(): 0 at sunrise, 1 at sunset, and outside that range at night.
     property real progress: 0
     property real cornerRadius: 0
 
     readonly property color skyColor: Appearance.colors.colLayer1
     readonly property color ridgeColor: Appearance.colors.colSecondaryContainer
-    // Translucent, and that is the whole point: the ground is a layer over the landscape
-    // rather than a second landscape, so the ridge stays visibly on its way down behind it.
-    // Being a tone above the sky, it lifts the ground's background as it dims the ridge.
+    // Translucent so that the ridge stays visible as it descends behind the ground.
     readonly property color groundColor: ColorUtils.transparentize(Appearance.colors.colLayer2, 0.25)
     readonly property color horizonColor: Appearance.colors.colOutlineVariant
     readonly property color sunColor: Appearance.colors.colSun
@@ -40,8 +32,8 @@ Canvas {
 
     onPaint: {
         const ctx = getContext("2d");
-        // Clears the clip region as well as the path — both are set below on every pass and
-        // would otherwise intersect with themselves across repaints.
+        // reset() also clears the clip region, which would otherwise intersect with itself
+        // across repaints.
         ctx.reset();
         ctx.clearRect(0, 0, width, height);
 
@@ -49,9 +41,8 @@ Canvas {
         ctx.roundedRect(0, 0, width, height, root.cornerRadius, root.cornerRadius);
         ctx.clip();
 
-        // Terrain first and whole, then the ground laid over its lower half. Painting the
-        // two halves separately would put a seam on the horizon; this way the same shape
-        // simply passes under it.
+        // The ridge is painted whole and the ground laid over it, because painting the two
+        // halves separately would leave a seam on the horizon.
         const ridge = TileGeometry.sunPath(width, height, TileGeometry.SUN_SAMPLES);
         ctx.beginPath();
         ctx.moveTo(ridge[0].x, ridge[0].y);
@@ -71,8 +62,6 @@ Canvas {
         ctx.fillStyle = root.horizonColor;
         ctx.fillRect(0, horizon, width, 1);
 
-        // Nothing to draw once it has set: an empty sky over the ridge is what night looks
-        // like, and a sun parked at one end of the track all night is not.
         if (!TileGeometry.isDaylight(root.progress))
             return;
 
@@ -84,9 +73,8 @@ Canvas {
             ctx.lineTo(disc[i].x, disc[i].y);
         ctx.closePath();
 
-        // Stroked before it is filled, so the sky-toned ring reads as a gap around the sun
-        // and the fill takes back the inner half of it. Without it the sun disappears into
-        // the ridge whenever it is sitting on it.
+        // Stroked before it is filled, so that only the outer half of the ring shows and
+        // separates the sun from the ridge.
         ctx.lineWidth = TileGeometry.SUN_MARKER_RING * 2;
         ctx.strokeStyle = root.skyColor;
         ctx.stroke();

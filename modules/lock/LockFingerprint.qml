@@ -6,22 +6,13 @@ import qs.modules.common.widgets
 import "LockFingerprint.js" as LockFingerprint
 
 /**
- * The fingerprint affordance: an outlined chip under the password prompt, holding one
- * icon and one line.
+ * The fingerprint chip under the password prompt.
  *
- * It has its own feedback line for a reason that is not layout. The password message area
- * is the only place account lockout is ever visible — the stack refuses with a plain
- * failure and explains itself in text alone — so a fingerprint no-match landing there
- * would let an unrelated touch erase the one sentence the user most needs to read.
+ * It has its own feedback line because the password message area is the only place an account
+ * lockout is shown, and a failed touch must not replace that message.
  *
- * Like the password prompt, it reads no singleton: what it shows arrives as `phase`, so a
- * test can walk every state with no reader behind it.
- *
- * There is no scanning state. The approved prototype has one, but nothing on this path can
- * report it: the result codes say only how a completed scan ended, and the message that
- * would carry "a finger is on the sensor" is exactly the translated, device-specific text
- * this screen refuses to render. There is no success state either — the grant releases the
- * lock synchronously, so the surface is gone before one could be drawn.
+ * There is no scanning state, because only the module's translated messages would report one, and
+ * no success state, because the grant destroys the surface first.
  */
 Item {
     id: root
@@ -38,8 +29,6 @@ Item {
         return tone === LockFingerprint.Tone.Error ? Appearance.colors.colError : Appearance.colors.colOnLayer0;
     }
 
-    // The one place the icon outranks the text it sits beside: an accent fingerprint on an
-    // otherwise quiet chip is what makes it read as an offer rather than as a label.
     function toneIcon(tone: string): color {
         return tone === LockFingerprint.Tone.Error ? Appearance.colors.colError : Appearance.colors.colPrimary;
     }
@@ -48,17 +37,14 @@ Item {
         return tone === LockFingerprint.Tone.Error ? Appearance.colors.colError : ColorUtils.applyAlpha(Appearance.colors.colPrimary, 0.3);
     }
 
-    // Read from the phase rather than from the `treatment` binding, which is a separate
-    // dependent of the same change and need not have been re-evaluated yet.
+    // Not read from the `treatment` binding, which depends on the same change and may not have been
+    // re-evaluated yet.
     onPhaseChanged: if (LockFingerprint.treatment(root.phase).shake)
         shake.restart()
 
     Rectangle {
         id: chip
 
-        // Far enough to read as a refusal from across the room, short enough not to look
-        // like something broke. The same distance the chip rises through on its way in,
-        // so arriving and being refused are one vocabulary.
         readonly property real travel: 7
 
         anchors.centerIn: parent
@@ -66,16 +52,12 @@ Item {
         implicitHeight: Appearance.sizes.lockFingerprintChip
         radius: Appearance.rounding.full
 
-        // Translucent rather than solid: the chip sits over a blurred wallpaper, and a
-        // second opaque slab under the password field would read as a second control.
         color: ColorUtils.applyAlpha(Appearance.colors.colLayer1, 0.56)
         border.width: 1
         border.color: root.toneBorder(root.treatment.tone)
 
-        // Faded rather than removed, so a reader that stops mid-lock leaves quietly
-        // instead of snapping the composition shut under the pointer. The slot it
-        // occupies is kept either way — on a machine with no reader it is empty space
-        // below the prompt, which is cheaper than a layout that moves when a scan fails.
+        // Faded rather than removed, so that the layout does not move when the reader stops during a
+        // lock.
         opacity: root.treatment.visible ? 1 : 0
 
         transform: Translate {
@@ -121,9 +103,8 @@ Item {
             }
         }
 
-        // A layout rather than a Row: a Row sets only `x`, so its children have to be
-        // cross-anchored to each other, and the taller icon then hangs above the row's own
-        // box and takes the visible content up with it.
+        // A Row sets only `x`, so the taller icon would hang above the row's own box and shift the
+        // content up.
         RowLayout {
             id: line
 

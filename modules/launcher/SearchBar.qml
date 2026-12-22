@@ -7,9 +7,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 
-/**
- * SearchBar - Search input with dynamic prefix icon
- */
 RowLayout {
     id: root
     spacing: 6
@@ -39,7 +36,6 @@ RowLayout {
         return SearchBar.SearchPrefixType.DefaultSearch;
     }
 
-    // Search prefix icon: CustomIcon for DefaultSearch, Clipboard, Emojis; MaterialSymbol for Math
     Loader {
         id: searchIconLoader
         Layout.alignment: Qt.AlignVCenter
@@ -75,7 +71,6 @@ RowLayout {
         }
     }
 
-    // Borderless text field
     TextField {
         id: searchInput
         Layout.topMargin: 4
@@ -104,7 +99,6 @@ RowLayout {
         onTextChanged: LauncherSearch.query = text
 
         onAccepted: {
-            // Signal that user pressed Enter - handled by parent
         }
 
         MouseArea {

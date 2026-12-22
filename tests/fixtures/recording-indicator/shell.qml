@@ -5,14 +5,9 @@ import qs.modules.bar
 import qs.modules.common.widgets
 
 /**
- * Drives the indicator off the real ScreenRecording service and the real state file, which
- * the harness seeds with a filename stamped a known interval ago. What that reaches, and a
- * stub could not: that the service's FileView actually notices the recorder's file appear
- * and disappear, and that the clock counts from the name rather than from whenever this
- * shell happened to start.
- *
- * The glyph is measured alongside, because a missing ligature does not fail to render --
- * it draws the literal string "screen_record" and blows the bar apart.
+ * Drives the indicator off the real ScreenRecording service and a real state file, so it covers
+ * the FileView noticing the file appear and disappear. The glyph is measured because a missing
+ * ligature does not fail to render: it draws the literal string "screen_record".
  */
 ShellRoot {
     FloatingWindow {
@@ -50,7 +45,6 @@ ShellRoot {
                 window.step++;
                 if (window.step === 1) {
                     window.report("recording");
-                    // Stopping the recorder is the state file going away, nothing else.
                     Quickshell.execDetached(["rm", "-f", ScreenRecording.statePath]);
                 } else {
                     window.report("stopped");

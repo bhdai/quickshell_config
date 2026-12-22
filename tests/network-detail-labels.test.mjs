@@ -18,8 +18,7 @@ test("signalLabel names each band the icon distinguishes", () => {
     assert.equal(signalLabel(0), "None");
 });
 
-// The row sits directly under the signal icon, so a strength that reads "Excellent" must never
-// pair with the icon for a weaker band.
+// The label sits directly under the signal icon, so the two must use the same bands.
 test("signalLabel agrees with the icon at every threshold", () => {
     const iconFor = strength => pickNetworkSymbol({
         ethernet: false,
@@ -78,8 +77,8 @@ test("connectionStatusLine calls out auto-connect only when it is off", () => {
     );
 });
 
-// The subpage renders before its details query answers; a line saying "Connecting…" over a
-// network that is plainly connected is worse than no line at all.
+// The subpage renders before its details query answers, and "Connecting…" over a connected
+// network would be wrong.
 test("connectionStatusLine says nothing until the details arrive", () => {
     assert.equal(connectionStatusLine({}), "");
     assert.equal(connectionStatusLine({ state: "", autoconnect: false }), "");

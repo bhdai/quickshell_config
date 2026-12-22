@@ -6,12 +6,10 @@ import "ResourceUsageParse.js" as ResourceUsageParse
 import "cpu_temperature.js" as CpuTemperature
 
 /**
- * CPU, memory, swap, network and root-filesystem scalars preserve their last valid values
- * across transient input failures; a reset network counter is unavailable until the following
- * delta. Temperature becomes null when its resolved sensor disappears. Occupancy is
- * current-only, is read on its own minute-long cadence rather than the aligned one-second
- * poll, and so has no history role. Consumers treat history as read-only and observe
- * historyUpdated after coherent mutations.
+ * Values keep their last valid reading across transient input failures, with two exceptions: a
+ * network rate is null for one sample after its counter resets, and the temperature is null while
+ * its sensor is unavailable. Consumers must treat `history` as read-only and wait for
+ * `historyUpdated`, which follows each complete change.
  */
 Singleton {
     id: root
@@ -21,19 +19,17 @@ Singleton {
 
     signal historyUpdated()
 
-    // Memory properties (in KB)
+    // Memory and swap are in KiB.
     property real memoryTotal: 1
     property real memoryFree: 0
     property real memoryUsed: memoryTotal - memoryFree
     property real memoryUsedPercentage: memoryUsed / memoryTotal
 
-    // Swap properties (in KB)
     property real swapTotal: 1
     property real swapFree: 0
     property real swapUsed: swapTotal - swapFree
     property real swapUsedPercentage: swapTotal > 0 ? (swapUsed / swapTotal) : 0
 
-    // CPU properties
     property real cpuUsage: 0
     property var previousCpuStats: null
     property var cpuTemperature: null
@@ -43,23 +39,19 @@ Singleton {
 
     property var downloadBytesPerSecond: null
     property var uploadBytesPerSecond: null
-    // What the present non-loopback interfaces have carried since they came up. These are the
-    // same cumulative counters the rates are deltas of, so publishing them costs nothing —
-    // but they are the kernel's totals rather than this shell's: an interface going away
-    // takes its bytes out of them, because the set they describe is the set that exists now.
+    // Cumulative kernel counters over the non-loopback interfaces that currently exist, so they
+    // drop when an interface goes away.
     property var downloadTotalBytes: null
     property var uploadTotalBytes: null
     property var previousNetworkStats: null
 
-    // Occupancy of the root filesystem, in bytes and as a 0–1 fraction. Null until the first
-    // `df` returns: 0% is a filesystem that exists and is empty, which is a different thing
-    // from not having looked yet.
+    // Null until the first `df` returns, because 0 would mean an empty filesystem.
+    // `diskUsedPercentage` is a 0..1 fraction.
     property var diskTotalBytes: null
     property var diskUsedBytes: null
     property var diskAvailableBytes: null
     property var diskUsedPercentage: null
 
-    // Formatted strings for display
     property string memoryTotalString: formatBytes(memoryTotal * 1024)
     property string memoryUsedString: formatBytes(memoryUsed * 1024)
     property string swapTotalString: formatBytes(swapTotal * 1024)
@@ -114,9 +106,6 @@ Singleton {
 
     function acceptDiskUsage(stdout: string): void {
         const occupancy = ResourceUsageParse.parseDf(stdout);
-        // A `df` that failed is not the filesystem having gone away, and the next reading is
-        // a minute off — long enough that dropping this one would leave an em dash where a
-        // number that is still very nearly right was.
         if (!occupancy)
             return;
 
@@ -269,8 +258,6 @@ Singleton {
         id: diskUsageReader
 
         running: true
-        // Bytes rather than the default 1K blocks, so nothing downstream has to remember
-        // which unit this one number arrived in.
         command: ["df", "-B1", "/"]
         stdout: StdioCollector {
             id: diskUsageOutput
@@ -281,8 +268,7 @@ Singleton {
     Timer {
         id: diskUsageTimer
 
-        // A filesystem fills over hours. On the one-second tick this would be a process
-        // spawned every second to redraw a figure that had not moved in the last hundred.
+        // Disk usage moves slowly, so `df` is not spawned on every one-second poll.
         interval: 60000
         running: true
         repeat: true

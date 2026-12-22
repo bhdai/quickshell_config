@@ -6,8 +6,8 @@ import qs.modules.common.widgets
 RippleButton {
     id: button
 
-    property string buttonIcon  // MaterialSymbol icon name
-    property string buttonIconSource: ""  // CustomIcon SVG source (if set, uses CustomIcon instead)
+    property string buttonIcon
+    property string buttonIconSource: "" // Takes precedence over buttonIcon
     property string buttonText
     property bool keyboardDown: false
     property real size: 100
@@ -50,7 +50,6 @@ RippleButton {
     contentItem: Item {
         anchors.fill: parent
 
-        // Use CustomIcon if buttonIconSource is set, otherwise MaterialSymbol
         Loader {
             anchors.centerIn: parent
             active: button.buttonIconSource !== ""
@@ -80,8 +79,7 @@ RippleButton {
         target: button
         surface: Tooltip.Surface.InScene
         text: button.buttonText
-        // The session screen labels the focused action itself. Two labels for one button
-        // reads as a duplicate rather than as two systems.
+        // The session screen already labels the focused action.
         active: !button.focus
     }
 }

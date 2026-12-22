@@ -4,19 +4,13 @@ import qs.modules.common
 import qs.modules.common.widgets
 import "../../services/weather_format.js" as WeatherFormat
 
-/**
- * The full-width band: what day it is on the left, what it is doing outside on the right.
- * Filled in the same card grammar as the calendar and tiles below, so the pane reads as
- * one composition rather than a banner over a card.
- */
 Item {
     id: root
 
     readonly property date now: Time.date
 
-    // The two clusters the band anchors to opposite edges. Neither is width-constrained and
-    // nothing clips them, so a band too narrow for both would draw one over the other; only
-    // measuring the gap between them catches it.
+    // Read by the geometry fixture in tests/, which checks the gap between them: neither is
+    // clipped or width-constrained, so in a narrow band they would overlap.
     readonly property Item dateCluster: date
     readonly property Item readingCluster: reading
 
@@ -60,8 +54,7 @@ Item {
             spacing: 8
 
             CustomIcon {
-                // Held in the layout while there is nothing to draw, so the first reading
-                // does not shift the row it arrives into.
+                // Hidden with opacity so that the first reading does not shift the row.
                 opacity: Weather.hasData ? 1 : 0
                 source: "weather/" + WeatherFormat.iconFor(Weather.weatherCode, Weather.isDay ? 1 : 0)
                 width: 38
@@ -108,8 +101,7 @@ Item {
                     color: Appearance.colors.colSubtext
                 }
 
-                // Stale readings stay on screen; this is the only thing that stops them
-                // reading as live. It appears at an hour old and says nothing before that.
+                // Old readings stay on screen, so this is what says they are not live.
                 Text {
                     text: WeatherFormat.staleNotice(Weather.lastUpdated.getTime(), root.now.getTime())
                     visible: text !== ""

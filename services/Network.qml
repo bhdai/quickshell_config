@@ -19,7 +19,6 @@ Singleton {
     readonly property list<WifiAccessPoint> wifiNetworks: []
     readonly property WifiAccessPoint active: wifiNetworks.find(n => n.active) ?? null
     property string wifiStatus: "disconnected"
-    // Filled by `refreshConnectionDetails` for the Wi-Fi detail subpage; empty until it asks.
     property var connectionDetails: ({})
 
     property string networkName: ""
@@ -31,9 +30,8 @@ Singleton {
         strength: root.networkStrength
     })
 
-    // NetworkParse.js can only be imported by a QML file in its own directory (a cross-directory
-    // JS import would need a relative path, and Quickshell resolves no qmldir here), so the
-    // service re-exports the pure helpers the Wi-Fi panel needs.
+    // Re-exported so that panels reach the NetworkParse.js helpers through qs.services instead of
+    // a relative import, which this repo's conventions rule out.
     function sortWifiNetworks(networks: list<WifiAccessPoint>): var {
         return NetworkParse.sortWifiNetworks(networks);
     }
@@ -92,16 +90,14 @@ Singleton {
     }
 
     /**
-     * Resolves the saved profile behind `ssid` and hands its UUID to `callback`, which receives
-     * "" when the network has never been saved.
+     * Resolves the saved profile behind `ssid` and passes its UUID to `callback`, or "" when the
+     * network has never been saved.
      *
-     * Every per-network action goes through here rather than naming the profile by SSID: nmcli
-     * accepts a profile name, but a profile's name is only conventionally its SSID, and acting
-     * on the wrong profile is silent. The UUID is resolved per call rather than cached because
-     * a reconnect elsewhere can replace the profile behind an SSID.
+     * Profiles are addressed by UUID because a profile's name is only conventionally its SSID,
+     * and nmcli acts on the wrong profile silently. The UUID is not cached because a reconnect
+     * elsewhere can replace the profile.
      *
-     * One lookup Process is shared, so a second request made before the first returns replaces
-     * it — the actions are all user-initiated taps, which do not overlap in practice.
+     * One lookup Process is shared, so a second request made before the first returns replaces it.
      */
     function withConnectionUuid(ssid: string, callback: var): void {
         connectionUuidProc.ssid = ssid;
@@ -119,8 +115,7 @@ Singleton {
         });
     }
 
-    // Deleting the profile drops the connection with it, so this is disconnect-and-forget in
-    // one call — there is no NetworkManager operation that forgets a network it is still on.
+    // Deleting the profile also drops the connection.
     function forgetWifiNetwork(ssid: string): void {
         root.withConnectionUuid(ssid, uuid => {
             if (uuid)
@@ -138,10 +133,8 @@ Singleton {
     }
 
     /**
-     * Hands deep per-network configuration to NetworkManager's own editor. With an `ssid`
-     * the editor opens that network's saved profile; without one it opens its connection
-     * list. Detached because the editor is a window of the user's, not of the shell — a
-     * config reload must not take it down with the Process that started it.
+     * Opens NetworkManager's editor on the saved profile for `ssid`, or on its connection list
+     * when there is no such profile. Detached so that a config reload does not close the window.
      */
     function openConnectionEditor(ssid = ""): void {
         if (!ssid) {
@@ -149,24 +142,19 @@ Singleton {
             return;
         }
         root.withConnectionUuid(ssid, uuid => {
-            // An unsaved network has no profile to edit, so the editor opens on its list.
             Quickshell.execDetached(uuid ? ["nm-connection-editor", "-e", uuid] : ["nm-connection-editor"]);
         });
     }
 
-    /**
-     * Refreshes `connectionDetails` for `ssid`'s profile. Driven by the Wi-Fi detail subpage
-     * when it opens rather than by `update()`, so nothing runs for a page nobody is looking at.
-     */
+    // Called by the Wi-Fi detail subpage when it opens, not by update().
     function refreshConnectionDetails(ssid: string): void {
         root.withConnectionUuid(ssid, uuid => {
             if (!uuid) {
                 root.connectionDetails = ({});
                 return;
             }
-            // Two commands because the MAC belongs to the interface, not to the profile, and the
-            // interface is only known from the profile's own output. `dev show` dumps every
-            // device rather than the one, so the pair can run without a shell round-trip between.
+            // The MAC belongs to the interface, which only the first command's output names, so the
+            // second lists every device.
             detailsProc.exec(["sh", "-c", "nmcli -t -f connection.autoconnect,connection.metered,GENERAL.DEVICES,GENERAL.STATE,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS connection show uuid \"$1\"; nmcli -t -f GENERAL.DEVICE,GENERAL.HWADDR device show", "sh", uuid]);
         });
     }
@@ -212,8 +200,7 @@ Singleton {
 
         property string ssid
 
-        // The switch shows what NetworkManager stored, not what was asked for, so the write is
-        // read back rather than assumed.
+        // Reads back what NetworkManager stored instead of assuming the write took effect.
         onExited: root.refreshConnectionDetails(ssid)
     }
 
@@ -243,13 +230,11 @@ Singleton {
             })
         stdout: SplitParser {
             onRead: line => {
-                // print(line)
                 getNetworks.running = true;
             }
         }
         stderr: SplitParser {
             onRead: line => {
-                // print("err:", line)
                 if (root.wifiConnectTarget && line.includes("Secrets were required")) {
                     root.wifiConnectTarget.askingPassword = true;
                 }
@@ -302,7 +287,6 @@ Singleton {
         }
     }
 
-    // Status update
     function update() {
         updateConnectionType.startCheck();
         wifiStatusProcess.running = true;

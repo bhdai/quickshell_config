@@ -16,30 +16,26 @@ ColumnLayout {
 
     implicitWidth: 420
 
-    property real availableHeight: 780 // default fallback
+    property real availableHeight: 780
 
     property int radius: 20
     property int margins: 15
     property int notificationCount: Notifications.list.length
 
-    // Everything the card leaves. A panel that wants more than this scrolls inside it — the
-    // window is a fixed layer surface and cannot grow to meet a taller panel.
+    // Everything the card leaves. A panel that needs more scrolls, because the window is a fixed
+    // layer surface.
     //
-    // The card's implicit height, not its laid-out one: the panel below is sized from this and
-    // the layout is sized from the panel, so reading back a height the layout had just assigned
-    // would let one relayout feed the next.
+    // This reads the card's implicit height, not its laid-out one: the layout is sized from the
+    // panel, so reading back a height it assigned would let one relayout feed the next.
     readonly property real maxPanelHeight: availableHeight - controlPannel.implicitHeight - spacing
 
     property alias topWindow: controlPannel
     property alias bottomWindow: contentLoader
 
-    // The whole content is rebuilt every time the control center opens, and the container below
-    // reads its height off a Loader that has no item yet on the first pass — so the first height
-    // it settles on arrives as a jump from zero. That jump is the panel appearing, not the panel
-    // moving, and animating it unrolls the notification list from nothing on every open.
+    // The content is rebuilt on every open and the Loader below has no item on the first pass, so
+    // its height first jumps from zero. The height animation stays off until that jump is over.
     //
-    // A timer rather than Qt.callLater: callLater still runs inside the turn that lays the
-    // content out, so the flag was already set when that first height landed.
+    // A timer rather than Qt.callLater, which still runs before that first height lands.
     property bool placed: false
 
     Timer {
@@ -48,24 +44,20 @@ ColumnLayout {
         onTriggered: root.placed = true
     }
 
-    // Which detail panel the bottom container is showing: "wifi", "bluetooth", "audio", or "" for the
-    // notification list. One property rather than a flag per panel — with two flags, swapping
-    // panels takes two writes, and the binding below re-evaluates between them, so the Loader
-    // built and tore down the notification list on the way from one panel to the other.
+    // "wifi", "bluetooth", "audio", or "" for the notification list. One property rather than a
+    // flag per panel: swapping panels would take two writes, and the Loader would build and tear
+    // down the notification list between them.
     property string openPanel: ""
 
     Rectangle {
         id: controlPannel
 
-        // implicitHeight, not height: a ColumnLayout assigns its children's `height` itself, so
-        // binding it here left the layout squeezing the card to its implicit zero on every
-        // relayout and the binding snapping it back — a visible jump each time a panel opened.
+        // Not `height`: a ColumnLayout assigns its children's height itself, and a binding here
+        // fights it on every relayout, which shows as a jump.
         implicitHeight: mainLayout.implicitHeight + root.margins * 2
-        // A ColumnLayout shrinks every child toward its minimum when the children want more
-        // room than there is, and Layout.fillHeight only governs growth — so without a floor
-        // here the card lost its share of the deficit a detail panel opens, while the layout
-        // inside it stayed anchored to the top and spilled out of the shrinking background.
-        // The card is fixed chrome; the detail panel below scrolls, so it absorbs the deficit.
+        // Without a minimum, a ColumnLayout shrinks this card when a detail panel asks for more room
+        // than there is. Layout.fillHeight only governs growth. The panel scrolls, so it is the one
+        // to give way.
         Layout.minimumHeight: implicitHeight
 
         radius: root.radius
@@ -95,9 +87,8 @@ ColumnLayout {
                 }
 
                 BluetoothToggle {
-                    // Neither the adapter nor discovery is forced on here: the panel's own
-                    // "Use Bluetooth" switch owns the adapter, and its "Pair new device" row
-                    // owns discovery — which the scan indicator would otherwise show forever.
+                    // Neither the adapter nor discovery is turned on here: the panel's own switch and its
+                    // "Pair new device" button control them.
                     onOpenBluetoothPanel: root.openPanel = "bluetooth"
                 }
             }
@@ -153,23 +144,15 @@ ColumnLayout {
         }
     }
 
-    // Bottom container: WiFi panel, Bluetooth panel, or notifications
-
     Loader {
         id: contentLoader
         Layout.fillWidth: true
-        // The panel names its own height and the container follows it. Both detail panels ask
-        // for the whole of `maxPanelHeight` and so are fixed; the notification list asks for
-        // what it holds. Deliberately not filled: a filled loader gives every panel the same
-        // leftover space, which is the one thing the notification list must not get.
-        //
-        // Only the bottom edge moves. The card is above this in the column and never resizes,
-        // so this container's top edge — and the gap above it — is the same in every state.
+        // Not filled: the detail panels ask for all of `maxPanelHeight`, but the notification list
+        // must be only as tall as what it holds.
         Layout.preferredHeight: item?.implicitHeight ?? 0
 
-        // One animation for the whole swap, here rather than inside each panel — two panels
-        // animating their own heights into a container that animates again reads as a single
-        // sluggish move with a soft landing.
+        // The only height animation for a swap. Panels must not animate their own height as well, or
+        // the two animations compound into one sluggish move.
         Behavior on Layout.preferredHeight {
             enabled: root.placed
             NumberAnimation {
@@ -231,9 +214,8 @@ ColumnLayout {
             color: Appearance.colors.colLayer0
             radius: root.radius
 
-            // Zero when there is nothing to show, so an empty list leaves no invisible strip
-            // below the card holding the bottom edge down — and taking clicks, since the
-            // window's input mask is cut from this item's geometry.
+            // Zero when hidden, because the window's input mask is cut from this item's geometry and an
+            // invisible strip would take clicks.
             implicitHeight: visible ? Math.min(notifColumn.implicitHeight + root.margins * 2, root.maxPanelHeight) : 0
 
             border.width: 1
@@ -269,10 +251,8 @@ ColumnLayout {
         }
     }
 
-    // Eats whatever height the card and the panel do not use. Without something here to take
-    // it, a ColumnLayout hands the surplus to the rows themselves and centres them in it, so a
-    // short notification list pushed the card down the screen and dragged the panel's top edge
-    // with it — the card has to sit in the same place whatever is below it.
+    // Takes the height that the card and the panel do not use. Otherwise the ColumnLayout spreads
+    // the surplus around its rows, and the card moves with the length of the notification list.
     Item {
         Layout.fillHeight: true
     }

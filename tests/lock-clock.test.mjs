@@ -16,10 +16,8 @@ function sizeToken(name) {
     return Number(declaration[1]);
 }
 
-// The date's bounds are still the approved prototype's (prototypes/auth-interaction-states
-// at 4168ad1, prototype.css:107-117). The time's ceiling and the gap were tuned down from
-// it on hardware: the prototype's 300px took about a quarter of a 1200px-tall panel's
-// height in one word.
+// Tuned on hardware: a 300px ceiling for the time took about a quarter of a 1200px-tall panel's
+// height.
 test("the clock's type metrics are the tuned display sizes", () => {
     assert.equal(sizeToken("lockClockMin"), 120);
     assert.equal(sizeToken("lockClockMax"), 240);
@@ -28,10 +26,8 @@ test("the clock's type metrics are the tuned display sizes", () => {
     assert.equal(sizeToken("lockClockGap"), 21);
 });
 
-// A flat size is a size tuned on one panel. What sits between the bounds is a fraction of
-// the width of the output the clock is composed on, set just under where the ceiling would
-// take over on a 1920 output so the clamp still behaves as a clamp rather than collapsing
-// to a constant on every display this runs on.
+// The fraction puts a 1920 output past the ceiling, so narrower outputs still scale instead of
+// every display getting the same constant.
 test("the clock is sized from the output between those bounds", () => {
     assert.match(clock, /property real availableWidth/);
     assert.match(clock, /readonly property real timeFraction: 0\.145\b/);
@@ -48,21 +44,17 @@ test("the clock takes its size, date size and gap from those", () => {
     assert.match(clock, /spacing: Appearance\.sizes\.lockClockGap\b/);
 });
 
-// The surface is the only thing that knows how wide the output is, and a clock left at the
-// default width would fall to the lower bound on every screen.
+// Only the surface knows how wide the output is. A clock left at its default width would fall
+// to the lower bound on every screen.
 test("the surface hands the clock the width it is composed on", () => {
     const [instantiation] = blocks(read(lockDir, "LockSurface.qml"), "LockClock");
 
     assert.match(instantiation, /availableWidth: parent\.width\b/);
 });
 
-// At 240px the time is display type, not large body text. Without the negative tracking it
-// reads as five separate glyphs rather than one deliberate shape, and without the tight
-// leading the date sits away from it however small the gap is set.
-//
-// The coefficient is tuned against the weight, so the two are asserted together: thin
-// strokes need pulling together harder, and carrying a Light face's tracking under a
-// heavier one closes the counters.
+// At display size the time needs negative tracking to read as one shape, and tight leading to
+// keep the date close. The tracking is tuned for this weight: a Light face's tracking would
+// close the counters of a heavier one.
 test("the time carries its tracking and leading", () => {
     const [time] = blocks(clock, "Text");
 
@@ -71,17 +63,16 @@ test("the time carries its tracking and leading", () => {
     assert.match(time, /lineHeight: 0\.86\b/);
 });
 
-// A distance field is cached at one base size and scaled to whatever the text asks for,
-// which at display size — and again through the reveal's `scale` — reads as a blown-up
-// bitmap rather than as type.
+// A distance field is cached at one base size and scaled, which looks like a blown-up bitmap at
+// display size and again under the reveal's `scale`.
 test("the time is drawn from curves rather than from a scaled distance field", () => {
     const [time] = blocks(clock, "Text");
 
     assert.match(time, /renderType: Text\.CurveRendering\b/);
 });
 
-// "hh:mm" holds its character count, but a proportional font gives each digit its own
-// advance, so the width of the string — and with it a centred clock — moves every minute.
+// In a proportional font each digit has its own advance, so a centred clock would shift every
+// minute.
 test("the digits are tabular, so the centred clock holds still", () => {
     const [time] = blocks(clock, "Text");
 

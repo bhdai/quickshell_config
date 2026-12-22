@@ -1,17 +1,11 @@
 #!/usr/bin/env bash
 
-# Opening an app on an empty workspace must not disturb the slots already in the row.
-#
-# The row grows a slot when Hyprland creates a workspace past the five-slot floor and drops it
-# again when that workspace empties. Both are length changes to the array the row is built
-# from, and a Repeater rebuilds every delegate when an array model's length changes — so every
-# dot restarted its 200 ms entry fade and the whole row blinked, twice per app launch.
-#
-# There is no offline seam for this: the row's length is derived inside the widget from the
-# Hyprland singleton, so only a live compositor can change it. This skips where there is none.
-#
-# The probe window opens with `silent` on the first workspace above the highest in use, so it
-# never appears on screen, and it exits on its own.
+# Opening an app on an empty workspace must not disturb the slots already in the row. The row
+# grows and shrinks with the workspaces past the five-slot floor, and a Repeater rebuilds every
+# delegate when an array model's length changes, so the whole row would blink as each dot
+# restarted its fade. Only a live compositor can change the row's length, so this skips where
+# there is none. The probe window opens with `silent` on the first workspace above the highest
+# in use, so it never appears on screen, and it exits on its own.
 
 set -euo pipefail
 
@@ -38,8 +32,7 @@ ln -s "$repo_root/modules/bar/WorkspaceIndicator.qml" "$test_dir/config/modules/
 ln -s "$repo_root/modules/bar/WorkspaceModel.js" "$test_dir/config/modules/bar/WorkspaceModel.js"
 ln -s "$fixture_dir/shell.qml" "$test_dir/config/shell.qml"
 
-# The ceiling the model clamps to. A row already at it cannot grow, and the probe would prove
-# nothing.
+# The ceiling the model clamps to. A row already at it cannot grow.
 max_slots=10
 probe_workspace="$(hyprctl workspaces -j | python3 -c '
 import json, sys
@@ -85,8 +78,7 @@ if ! grep -q "SAMPLE count=$((stamped + 1))" "$log"; then
     exit 1
 fi
 
-# One line per distinct state, so a single rebuilt or re-faded slot anywhere in the run shows
-# up here even though the whole thing lasts under a second.
+# One line per distinct state, so even a briefly rebuilt slot shows up here.
 if grep -qP "SAMPLE count=\d+ survivors=(?!$stamped\b)" "$log"; then
     grep 'SAMPLE' "$log"
     echo "Opening an app on an empty workspace rebuilt slots that were already in the row"

@@ -3,17 +3,10 @@ import QtQuick
 import qs.modules.bar
 
 /**
- * Builds the workspace indicator offscreen and asks whether the dot row survives a change to
- * the data behind it, or is torn down and rebuilt.
- *
- * The row is a Repeater over the array `workspaceModel()` returns. Every input to that
- * binding — a window opening, the active workspace moving, a special being raised — makes it
- * return a fresh array, and a Repeater over an array model does not diff. If that rebuilds
- * the delegates, each one restarts at `opacity: 0` and fades back in: the whole row blinks.
- *
- * `specialName` is the trigger here only because it is the one model input reachable without
- * a compositor. It enters the same binding as the window count does, so what it re-evaluates
- * and what that re-evaluation does to the Repeater is identical.
+ * Builds the workspace indicator offscreen and checks that the dots survive a change to the
+ * data behind them. A Repeater over an array model does not diff, so rebuilt delegates would
+ * restart at `opacity: 0` and the whole row would blink. `specialName` is the trigger because
+ * it is the only model input reachable without a compositor.
  */
 ShellRoot {
     FloatingWindow {
@@ -26,16 +19,15 @@ ShellRoot {
         WorkspaceIndicator {
             id: indicator
 
-            // Held off the origin: the offscreen platform parks a synthetic cursor at 0,0,
-            // and a widget under it reads as permanently hovered.
+            // Held off the origin because the offscreen platform parks a synthetic cursor at
+            // 0,0, which would leave the widget permanently hovered.
             x: 200
             y: 40
             screen: window.screen
         }
 
-        // The row is the indicator's first visual child, the slots are the children of it
-        // that are one dot wide. The pill is wider and the Repeater has no width. The
-        // delegates past the row's end are built and kept, so shown-ness is what counts.
+        // Delegates past the row's end are built and kept, so `visible` is what counts. The
+        // width filter excludes the pill and the Repeater.
         function slots(): var {
             const row = indicator.children[0];
             const found = [];
@@ -52,9 +44,8 @@ ShellRoot {
             running: true
             onTriggered: {
                 const settled = window.slots();
-                // Stamps identity onto the objects themselves. A rebuilt delegate is a new
-                // QObject with an empty objectName, which is unambiguous in a way that
-                // comparing JS references to possibly-destroyed objects is not.
+                // A rebuilt delegate is a new QObject with an empty objectName. Comparing JS
+                // references to possibly destroyed objects would be ambiguous.
                 for (let i = 0; i < settled.length; ++i)
                     settled[i].objectName = `slot-${i}`;
 
@@ -66,8 +57,7 @@ ShellRoot {
             }
         }
 
-        // Short on purpose: the delegate fade is a 200 ms animation, so a sample taken well
-        // inside it is what distinguishes a row that was rebuilt from one that was not.
+        // Well inside the 200 ms delegate fade, so a rebuilt row is still visibly fading.
         Timer {
             id: sampled
 
@@ -78,8 +68,7 @@ ShellRoot {
 
                 console.log(`AFTER ${now.length}`);
                 console.log(`SURVIVORS ${survivors}`);
-                // Proves the binding actually re-ran, so a green result is delegate reuse
-                // rather than a model change that never reached the row.
+                // Proves the binding re-ran, so a pass means the delegates were reused.
                 console.log(`MODEL_SPECIAL ${indicator.workspaceRow.special.name}`);
                 console.log(`AFTER_OPACITY ${now.map(slot => slot.opacity.toFixed(3)).join(",")}`);
                 Qt.quit();

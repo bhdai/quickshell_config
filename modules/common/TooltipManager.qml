@@ -4,14 +4,10 @@ import QtQuick
 import Quickshell
 
 /**
- * The single owner of "which tooltip is showing".
+ * Tracks which tooltip is showing, since Material 3 allows only one at a time. Tooltips can
+ * be separate Wayland surfaces, so they have no common parent to arbitrate between them.
  *
- * Material 3 requires that triggering a tooltip closes any other one. Nothing else in this
- * shell can enforce that: a tooltip anchored to a bar item is its own Wayland surface, so two
- * tooltips have no common parent to arbitrate between them.
- *
- * A tooltip calls `claim` when it wants to show and `release` when it stops. `claim` returns
- * whether the caller should play its enter animation.
+ * A tooltip calls `claim` when it wants to show and `release` when it stops.
  */
 Singleton {
     id: root
@@ -19,12 +15,11 @@ Singleton {
     property var current: null
 
     /**
-     * Take over as the visible tooltip, dismissing whichever one was showing.
+     * Dismisses the visible tooltip and makes `tooltip` the current one.
      *
-     * Returns false when another tooltip was visible in the last few hundred milliseconds,
-     * meaning the caller should appear without its enter animation. Dragging the pointer
-     * along a row of bar icons otherwise starts a fresh scale-and-fade per icon, none of
-     * which finishes; suppressing it makes the sweep read as one chip moving between anchors.
+     * Returns whether the caller should play its enter animation. It is false just after
+     * another tooltip was visible, because sweeping the pointer along a row of icons would
+     * otherwise start an animation per icon and finish none of them.
      */
     function claim(tooltip) {
         if (root.current === tooltip)
@@ -40,8 +35,7 @@ Singleton {
     }
 
     function release(tooltip) {
-        // A tooltip displaced by `claim` is no longer current by the time it releases, and
-        // must not clear the incoming one.
+        // A tooltip displaced by `claim` releases late and must not clear the incoming one.
         if (root.current !== tooltip)
             return;
         root.current = null;

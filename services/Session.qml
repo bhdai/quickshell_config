@@ -6,7 +6,6 @@ import QtQuick
 Singleton {
     id: root
 
-    // Session screen state
     property bool sessionOpen: false
 
     function toggleSession() {
@@ -42,9 +41,8 @@ Singleton {
         Quickshell.execDetached(["bash", "-c", "reboot || loginctl reboot"]);
     }
 
-    // Sets a one-shot EFI variable the firmware reads at power-on, so it is independent of the
-    // boot loader. No `loginctl` fallback: it has no --firmware-setup, and the sibling
-    // functions' fallbacks only exist because loginctl does accept those verbs.
+    // The firmware reads this one-shot EFI variable at power-on, so it works with any boot loader.
+    // There is no loginctl fallback because loginctl has no --firmware-setup.
     function rebootToFirmware() {
         sessionOpen = false;
         Quickshell.execDetached(["systemctl", "reboot", "--firmware-setup"]);

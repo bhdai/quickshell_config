@@ -5,13 +5,8 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.services
 
-/**
- * Launcher - Main launcher panel with IPC handler and focus grab
- *
- * The PanelWindow is always instantiated and shown/hidden via `visible`
- * (rather than load-on-demand) so opening is instant: no component tree is
- * rebuilt on each open, and focus lands on the search input immediately.
- */
+// The window is always instantiated and toggled through `visible`, so opening does not rebuild
+// the component tree and focus reaches the search input immediately.
 Scope {
     id: root
 
@@ -50,7 +45,6 @@ Scope {
             }
         }
 
-        // Center the search widget
         Item {
             anchors.fill: parent
 
@@ -63,29 +57,23 @@ Scope {
                     root.isOpen = false;
                 }
 
-                // Handle escape key
                 Keys.onEscapePressed: {
                     root.isOpen = false;
                 }
 
-                // Handle arrow key navigation
                 Keys.onDownPressed: (event) => {
-                    // Navigate to results
                     event.accepted = false;
                 }
 
                 Keys.onUpPressed: (event) => {
-                    // Navigate in results
                     event.accepted = false;
                 }
             }
 
-            // Global escape handler
             Keys.onEscapePressed: {
                 root.isOpen = false;
             }
 
-            // Focus handling
             focus: true
             Keys.forwardTo: [searchWidget]
         }
@@ -100,7 +88,7 @@ Scope {
         }
     }
 
-    // Direct compositor signal - no process spawn, unlike `qs ipc call`.
+    // Avoids the process spawn of `qs ipc call`.
     // Bound in Hyprland via: hl.dsp.global("quickshell:launcherToggle")
     GlobalShortcut {
         appid: "quickshell"

@@ -5,10 +5,8 @@ import test from "node:test";
 
 import { blocks, read, rootType } from "./qml-source.mjs";
 
-// The panel has no unit-test seam beyond BluetoothFormat.js — there is no display in CI, so
-// nothing here renders. These tests pin the wiring the acceptance criteria name: which
-// component a surface is built from, which service its data comes from, and the pairing
-// invariant, all of which a refactor could silently drop.
+// CI has no display, so these tests pin the panel's wiring in the source rather than rendering
+// it.
 const repoRoot = path.dirname(path.dirname(new URL(import.meta.url).pathname));
 const widgets = path.join(repoRoot, "modules", "common", "widgets");
 const detailPanel = path.join(repoRoot, "modules", "controlCenter", "detailPanel");
@@ -44,7 +42,6 @@ test("the chrome carries the header, indicator, switch row and Done footer", () 
     assert.match(source, /ScanIndicator\s*\{/);
     assert.match(source, /SwitchRow\s*\{/);
     assert.match(source, /"Done"/);
-    // Centered header: title and subtitle both align to the panel's horizontal centre.
     assert.equal((source.match(/Layout\.alignment:\s*Qt\.AlignHCenter/g) ?? []).length >= 3, true);
 });
 
@@ -102,8 +99,8 @@ test("the device subpage exposes forget, auto-connect, battery and type behind a
     assert.match(source, /deviceTypeLabel/);
 });
 
-// The rounded ends belong to the first and last *shown* row, and the battery row is conditional
-// — a group shaped by declaration order flattens the wrong edge on a device with no battery.
+// The battery row is conditional, so shaping the group by declaration order would round the
+// wrong edge on a device with no battery.
 test("the subpage's settings are one shaped group, skipping hidden rows", () => {
     assert.match(read(bluetoothDevice, "BluetoothDeviceDetailPage.qml"), /CardGroup\s*\{/);
 
@@ -113,8 +110,8 @@ test("the subpage's settings are one shaped group, skipping hidden rows", () => 
     assert.match(group, /visibleChanged\.connect/);
 });
 
-// CardGroup shapes a row by writing its corners, and every link of that chain is a plain
-// property forward: drop one and the card silently keeps the wrong shape.
+// Every link of this chain is a plain property forward: drop one and the card silently keeps
+// the wrong shape.
 test("per-corner radii reach the switch row's card through RippleButton", () => {
     const button = read(widgets, "RippleButton.qml");
     const row = read(detailPanel, "SwitchRow.qml");
@@ -125,8 +122,8 @@ test("per-corner radii reach the switch row's card through RippleButton", () => 
     }
 });
 
-// A Rectangle covers the panel visually but passes input straight through, so the rows behind
-// the subpage kept taking the hover and the click.
+// A Rectangle passes input straight through, so without this the covered rows still take the
+// hover and the click.
 test("the subpage swallows the input meant for the panel it covers", () => {
     const source = read(bluetoothDevice, "BluetoothDeviceDetailPage.qml");
     const swallower = blocks(source, "MouseArea")[0];
@@ -166,8 +163,8 @@ test("status lines, symbols and order come from the format library", () => {
         assert.doesNotMatch(read(file), /Math\.round\(/, `${path.basename(file)} formats nothing itself`);
 });
 
-// Found the hard way: `list<BluetoothDevice>` made QML coerce the adapter's QList<QObject*>
-// element-wise, fail, and hand the sort an empty list — a silent empty device list, no warning.
+// A `list<BluetoothDevice>` parameter makes QML coerce the adapter's QList<QObject*> element by
+// element, fail, and pass an empty list without any warning.
 test("the device-list re-export takes its argument untyped", () => {
     const source = read(repoRoot, "services", "BluetoothStatus.qml");
 

@@ -5,8 +5,7 @@ import qs.modules.common.widgets
 import "calendar_layout.js" as CalendarLayout
 
 /**
- * The month grid, always six rows so that navigating months cannot change the card's
- * height against the dashboard's fixed canvas.
+ * Always six week rows, so that changing month cannot change the card's height.
  */
 Rectangle {
     id: root
@@ -15,15 +14,11 @@ Rectangle {
     readonly property var viewingDate: CalendarLayout.getDateInXMonthsTime(monthShift)
     readonly property var calendarLayout: CalendarLayout.getCalendarLayout(viewingDate, monthShift === 0)
 
-    // A calendar column is only a column if every cell in it is the same width. Left to
-    // fill, each cell keeps its own implicit width first and splits only the leftover, so a
-    // two-digit day, a one-digit day and a weekday label all end up different sizes and
-    // nothing lines up under its heading. The row is divided seven ways instead.
+    // Columns are divided explicitly: with Layout.fillWidth each cell starts from its own
+    // implicit width, so one-digit days, two-digit days and headings would not line up.
     readonly property real cellWidth: content.width / 7
 
-    // What the card would be if nothing squeezed it, and the things the geometry fixture
-    // has to measure rather than infer: that the month is six rows of aligned columns, and
-    // that the Today control keeps its row while it is inactive.
+    // Read by the geometry fixture in tests/.
     readonly property real naturalHeight: content.implicitHeight + 24
     readonly property Item weekGrid: grid
     readonly property Item weekdayHeadings: weekdayRow
@@ -116,9 +111,8 @@ Rectangle {
 
                     Repeater {
                         model: 7
-                        // The ripple is the whole interaction. A day cell has nothing
-                        // downstream to select for, so it has no click handler and no
-                        // selected state — only the acknowledgement that it was pressed.
+                        // Days have no click action; the button is only here for its press
+                        // feedback.
                         delegate: RippleButton {
                             id: dayCell
                             required property int index
@@ -151,10 +145,9 @@ Rectangle {
             }
         }
 
-        // Opacity-gated rather than visibility-gated: the row holds its space so that
-        // navigating a month cannot move the grid above it. It also carries no top margin
-        // — 4px there is exactly what put this column at 351 against the 347 the fixed
-        // card has for it, leaving the ColumnLayout to compress something to fit.
+        // Hidden with opacity so that the row keeps its space and the grid does not move. It
+        // has no top margin because the column already fills Metrics.BODY_H to within a pixel,
+        // and any more would make the layout compress a row.
         RippleButton {
             id: todayButton
             Layout.alignment: Qt.AlignHCenter

@@ -6,8 +6,8 @@ import test from "node:test";
 const repoRoot = path.dirname(path.dirname(new URL(import.meta.url).pathname));
 const quickToggles = path.join(repoRoot, "modules", "controlCenter", "quickToggles");
 
-// QuickToggleButton itself plus everything deriving from it. Long tiles live in the same
-// directory but answer to #33, so they are found by root type rather than by a name list.
+// QuickToggleButton and everything deriving from it. Long tiles live in the same directory but
+// follow other rules, so files are selected by root type.
 function quickToggleFiles() {
     return readdirSync(quickToggles)
         .filter(name => name.endsWith(".qml"))

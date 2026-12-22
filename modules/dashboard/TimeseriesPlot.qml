@@ -6,43 +6,29 @@ import qs.services
 import "timeseries_plot.js" as Plot
 
 /**
- * A minute of a `ResourceUsage` history role, drawn as a stroked polyline over the pane's
- * fixed sample cadence.
- *
- * The caller names the roles and supplies the scale. A renderer that inferred its own
- * ceiling would rescale under the reader, so a rise in the line could mean either more of
- * the metric or less headroom, and the two would be indistinguishable.
- *
- * The geometry is rebuilt on `historyUpdated` and on nothing else that moves. There is no
- * per-frame scroll: at one sample a second, interpolating the line between ticks would cost
- * a rebuild every frame and show nothing that was not already on the plot.
+ * Plots one or two `ResourceUsage.history` roles over the ring's window. The caller supplies
+ * the scale, because a plot that rescaled itself would make a change of scale look like a
+ * change in the metric.
  */
 Item {
     id: root
 
-    // Roles on a `ResourceUsage.history` row. Both series are read from the same rows, so
-    // two lines on one plot are always the same instants side by side. An empty secondary
-    // role is one series.
+    // Role names on a `ResourceUsage.history` row. An empty secondary role draws one series.
     required property string primaryRole
     property string secondaryRole: ""
     property color primaryColor: Appearance.colors.colPrimary
     property color secondaryColor: Appearance.colors.colTertiary
     property string primaryKey: ""
     property string secondaryKey: ""
-    // A number each key carries about its own series. A caller that puts values on the keys
-    // says what they are in `windowLabel`, so the kind of reading is stated once for the row
-    // rather than repeated on every key.
+    // Shown on each key. A caller that sets these should say what they are in `windowLabel`.
     property string primaryValue: ""
     property string secondaryValue: ""
-    // What the legend calls the window the plot covers. The default states the window alone,
-    // which is all there is to say when the keys carry no values.
     property string windowLabel: "Last 60 seconds"
 
-    // The top of the scale, in the roles' own units. Bounded metrics pass their ceiling and
-    // never move it; an unbounded one passes whatever it has settled on.
+    // The top of the scale, in the roles' own units.
     property real maximum: 1
-    // Drawn only when the caller's ceiling is not implicit — a percentage plot needs no
-    // label to say it stops at 100.
+    // Set this when the ceiling moves, so that a rescale is visible. A fixed percentage scale
+    // needs no label.
     property string ceilingLabel: ""
 
     property real strokeWidth: 2
@@ -86,8 +72,8 @@ Item {
     Connections {
         target: ResourceUsage
 
-        // The ring rolls at capacity, so its count stops changing while its contents keep
-        // moving. This is the only signal that a sample has arrived.
+        // At capacity the ring's count stops changing while its contents keep moving, so this
+        // is the only signal that a sample has arrived.
         function onHistoryUpdated(): void {
             root.rebuild();
         }
@@ -101,8 +87,7 @@ Item {
         anchors.top: parent.top
         anchors.bottom: legend.top
         anchors.bottomMargin: 6
-        // A reading at either limit of the scale sits on the box's edge, where half the
-        // stroke would fall outside it.
+        // Leaves room for the half of the stroke that falls outside a reading at the maximum.
         anchors.topMargin: root.strokeWidth / 2
 
         onWidthChanged: root.rebuild()
@@ -113,7 +98,7 @@ Item {
             visible: !root.collecting
             preferredRendererType: Shape.CurveRenderer
 
-            // Drawn under both lines, so the secondary crossing it is never covered.
+            // First, so that the fill never covers the secondary line.
             ShapePath {
                 strokeColor: "transparent"
                 fillColor: ColorUtils.transparentize(root.primaryColor, 0.8)
@@ -135,10 +120,8 @@ Item {
                 }
             }
 
-            // Dashed because only the primary has a filled body: beside it a bare stroke of
-            // the same weight reads as a line that failed to draw rather than as the second
-            // series. Flat-capped because a round cap adds half a stroke width to both ends
-            // of every dash, which at this pattern closes most of the gap it needs.
+            // Dashed to distinguish it from the primary by more than colour. Flat-capped
+            // because round caps extend each dash and would close most of the gap.
             ShapePath {
                 strokeColor: root.secondaryColor
                 strokeWidth: root.strokeWidth
@@ -163,8 +146,6 @@ Item {
             color: Appearance.colors.colSubtext
         }
 
-        // The scale is only stated where it is not implicit, and then quietly: a ceiling
-        // that moves has to be visible, or a rescale reads as a change in the metric.
         Text {
             anchors.top: parent.top
             anchors.right: parent.right
@@ -176,8 +157,6 @@ Item {
         }
     }
 
-    // The window the plot covers, and which line is which. No axes, ticks or grid: sixty
-    // samples across 400px have no room for a scale that would still be legible.
     Item {
         id: legend
 
@@ -185,9 +164,8 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         implicitHeight: caption.implicitHeight
-        // Kept in the layout while it is hidden: the plot area would otherwise grow by a
-        // line the moment the second sample lands, and the card would rearrange under a
-        // reader who was watching for exactly that.
+        // Still takes up space while hidden, so that the plot area does not change size when
+        // the second sample arrives.
         visible: !root.collecting
 
         Row {
@@ -195,8 +173,6 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 10
 
-            // A key carries its series' colour, which is what lets a line be identified
-            // without a lookup somewhere else on the card.
             PlotKey {
                 text: root.primaryKey
                 value: root.primaryValue

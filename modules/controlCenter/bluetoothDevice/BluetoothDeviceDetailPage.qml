@@ -7,11 +7,9 @@ import QtQuick.Layouts
 import Quickshell.Bluetooth
 
 /**
- * One device's settings, pushed in over the Bluetooth panel by its gear. Only BlueZ-backed
- * rows are here: everything shown is a property of the device itself.
+ * One device's settings, opened from the Bluetooth panel.
  *
- * `device` is null while no subpage is open and goes null if BlueZ drops the device, so every
- * read of it is guarded.
+ * `device` is null until a subpage is opened, and becomes null if BlueZ drops the device.
  */
 Item {
     id: root
@@ -20,9 +18,8 @@ Item {
 
     signal back
 
-    // The panel's rows are still there, off to the left, for as long as the slide takes.
-    // Nothing here consumes input on its own, so without this they take the hover (and the
-    // click) through the page. Declared first, so the page's own controls sit above it.
+    // The panel's rows are still beside this page while it slides, and would take hover and clicks
+    // through it. Declared first so that the page's own controls sit above it.
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
@@ -117,7 +114,6 @@ Item {
             CircleAction {
                 symbol: "delete"
                 label: "Forget"
-                // The device leaves the adapter's list with it, taking this subpage's subject.
                 onTriggered: {
                     root.device?.forget();
                     root.back();

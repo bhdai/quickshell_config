@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
-# The clock is the one part of the lock screen whose defects are entirely a matter of what it
-# measures: a size, a tracking, a leading, and a width that has to stay put as the digits
-# change. Source assertions cannot see any of that, so this renders the real component.
+# Renders the real clock and measures its size, tracking and leading, and that its width stays
+# put as the digits change.
 
 set -euo pipefail
 
@@ -15,14 +14,12 @@ trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$test_dir/config/modules/lock" "$test_dir/config/services" "$test_dir/runtime"
 chmod 700 "$test_dir/runtime"
 
-# An `import qs.<dir>` compiles every file in that directory, so the tree holds the clock and
-# what it imports and nothing else. The rest of the lock module pulls in the layer-shell
-# surface, which cannot be built with no Wayland session to build it on.
+# An `import qs.<dir>` compiles every file in that directory, and the rest of the lock module
+# holds a layer-shell surface, which cannot be built without a Wayland session.
 ln -s "$repo_root/modules/common" "$test_dir/config/modules/common"
 ln -s "$repo_root/modules/lock/LockClock.qml" "$test_dir/config/modules/lock/LockClock.qml"
 ln -s "$repo_root/services/Time.qml" "$test_dir/config/services/Time.qml"
-# Time.qml refreshes its clock off SystemSleep, so a config with one and not the other
-# throws on load rather than merely losing the refresh.
+# Time.qml throws on load without SystemSleep.
 ln -s "$repo_root/services/SystemSleep.qml" "$test_dir/config/services/SystemSleep.qml"
 ln -s "$repo_root/services/SystemSleepParse.js" "$test_dir/config/services/SystemSleepParse.js"
 ln -s "$fixture_dir/shell.qml" "$test_dir/config/shell.qml"
@@ -46,21 +43,17 @@ measure() {
     grep -o "LOCK_CLOCK output=$1 .*" <<<"$results"
 }
 
-# A binding that throws still leaves the object standing and the walk still logs, so an
-# unsupported font property would look like a clock that simply ignored it. The IPC socket is
-# not one of ours: quickshell fails to bind it when the runtime path is long.
+# A binding that throws still lets the walk log, so errors have to be looked for. The IPC socket
+# is excluded because quickshell fails to bind it when the runtime path is long.
 if grep -v 'quickshell\.ipc' "$test_dir/quickshell.log" | grep -qE 'ERROR|TypeError|ReferenceError|Unable to assign'; then
     cat "$test_dir/quickshell.log"
     echo "The clock loaded with errors"
     exit 1
 fi
 
-# The prototype's clamps resolved for each output: 14.5vw of 1920 exceeds the 240px ceiling,
-# 14.5vw of 1280 does not, so the clamp is still doing work rather than pinning both outputs
-# to the same constant. The tracking follows the size it is a proportion of, and the date
-# clamps the same way. renderType=2 is Text.CurveRendering (QtRendering, NativeRendering,
-# CurveRendering) — a distance field cached at one base size and scaled up to display size is
-# what makes large type look like a blown-up bitmap.
+# 14.5% of 1920 exceeds the 240px ceiling and 14.5% of 1280 does not, so both sides of the clamp
+# are covered. render=2 is Text.CurveRendering; a scaled distance field looks like a blown-up
+# bitmap at this size.
 for expected in "output=1920 size=240 tracking=-17 leading=0.86 gap=21 date=28 render=2" \
     "output=1280 size=186 tracking=-13 leading=0.86 gap=21 date=20 render=2"; do
     if ! grep -qF "$expected" <<<"$results"; then
@@ -79,7 +72,6 @@ for output in 1920 1280; do
         exit 1
     fi
 
-    # A centred clock is only as still as its widest and narrowest minute are alike.
     IFS=',' read -r -a measured <<<"$widths"
     for width in "${measured[@]}"; do
         if [[ "$width" -le 0 ]]; then

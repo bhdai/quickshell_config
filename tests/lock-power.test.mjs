@@ -24,15 +24,15 @@ test("the three actions the lock screen offers, and no others", () => {
     assert.deepEqual(Actions, [Action.Suspend, Action.Reboot, Action.PowerOff]);
 });
 
-// Suspending before closing the lid is the case the whole feature exists for, and a
-// confirm step would cost exactly that.
+// Suspending just before closing the lid is the main use, and a confirm step would get in its
+// way.
 test("suspend fires on the first press", () => {
     assert.equal(requiresConfirmation(Action.Suspend), false);
     assert.deepEqual(press(Action.Suspend, ""), { pending: "", invoke: Action.Suspend });
 });
 
-// The confirm guards unsaved work, not the lock: an attacker can already hold the power
-// button. One stray click must not take the machine down with it.
+// The confirm guards unsaved work against a stray click, not the lock: an attacker can already
+// hold the power button.
 test("restart and shutdown arm rather than fire on the first press", () => {
     assert.equal(requiresConfirmation(Action.Reboot), true);
     assert.equal(requiresConfirmation(Action.PowerOff), true);
@@ -46,9 +46,7 @@ test("pressing the armed control a second time fires it and disarms", () => {
     assert.deepEqual(press(Action.PowerOff, Action.PowerOff), { pending: "", invoke: Action.PowerOff });
 });
 
-// The confirming press has to be on the control that asked for it. Otherwise a user who
-// armed shutdown and then reached for restart would get the shutdown they were backing out
-// of, from a click aimed somewhere else entirely.
+// Otherwise a user who armed shutdown and then reached for restart would get the shutdown.
 test("a press on a different control moves the confirm rather than firing the armed one", () => {
     assert.deepEqual(press(Action.PowerOff, Action.Reboot), { pending: Action.PowerOff, invoke: "" });
     assert.deepEqual(press(Action.Reboot, Action.PowerOff), { pending: Action.Reboot, invoke: "" });
@@ -58,8 +56,8 @@ test("suspend fires from a first press even while another control is armed, and 
     assert.deepEqual(press(Action.Suspend, Action.PowerOff), { pending: "", invoke: Action.Suspend });
 });
 
-// Restart and shutdown are shipped assets, sleep is an icon-font glyph, and the drawing
-// picks between them on exactly this — two answers for one action would draw both.
+// The drawing picks between a shipped asset and an icon-font glyph on exactly this, so two
+// answers for one action would draw both.
 test("every action has one icon and a resting label", () => {
     for (const action of Actions) {
         assert.notEqual(symbol(action) === "", iconSource(action) === "", `${action} has neither icon or both`);
@@ -67,8 +65,7 @@ test("every action has one icon and a resting label", () => {
     }
 });
 
-// The same glyphs the session screen already shows for these three actions, read off that
-// screen rather than restated here: a second list would be free to drift.
+// Read off the session screen, because a second list here could drift.
 test("the icons are the session screen's, not a second set", () => {
     const sessionScreen = read(repoRoot, "modules", "sessionScreen", "SessionScreen.qml");
 
@@ -83,8 +80,6 @@ test("the icons are the session screen's, not a second set", () => {
     assert.equal(symbol(Action.PowerOff) || iconSource(Action.PowerOff), iconFor("Shutdown"));
 });
 
-// The armed state has to be readable, or the second press is a guess. An unarmed control
-// keeps its own label while a sibling is armed, so only one control is ever asking.
 test("only the armed control says it is waiting for a confirming press", () => {
     assert.notEqual(label(Action.PowerOff, Action.PowerOff), label(Action.PowerOff, ""));
     assert.equal(label(Action.Reboot, Action.PowerOff), label(Action.Reboot, ""));
@@ -95,8 +90,7 @@ test("the controls are instantiated exactly once in the surface", () => {
     assert.equal(blocks(surface, "LockPowerControls").length, 1);
 });
 
-// Unauthenticated is the decision, not an oversight. Nothing here may consult the lock
-// state before acting — reading it would be the first step toward gating on it.
+// Deliberately unauthenticated: nothing here may consult the lock state before acting.
 test("nothing gates the controls on authentication", () => {
     const code = withoutComments(controls);
 
@@ -111,8 +105,8 @@ test("the controls call the session service's existing functions", () => {
     assert.match(code, /Session\.poweroff\(\)/);
 });
 
-// A requirement only the lock screen has must not grow the shared session component. The
-// consistency comes from the Appearance tokens both draw on, not from a shared type.
+// A requirement only the lock screen has must not grow the shared session component.
+// Consistency comes from the shared Appearance tokens.
 test("the controls are lock-owned, built from the shared primitives", () => {
     assert.doesNotMatch(controls, /sessionScreen|SessionActionButton/);
     assert.ok(blocks(controls, "RippleButton").length > 0, "not built from RippleButton");
@@ -125,8 +119,6 @@ test("the confirm state is owned by the controls rather than by the lock singlet
     assert.doesNotMatch(read(repoRoot, "services", "Lock.qml"), /\bpending\b/);
 });
 
-// Absent at rest, revealing with the authentication area — the resting screen stays quiet,
-// and the same reveal state drives both so they cannot diverge.
 test("the controls reveal with the authentication area and are absent at rest", () => {
     const [instantiation] = blocks(surface, "LockPowerControls");
 
@@ -134,8 +126,7 @@ test("the controls reveal with the authentication area and are absent at rest", 
     assert.match(instantiation, /visible:\s*opacity > 0/);
 });
 
-// Backing out of the prompt has to back out of the arming with it, or a shutdown armed
-// and then dismissed would still be armed the next time the screen is revealed.
+// A shutdown armed and then dismissed must not still be armed at the next reveal.
 test("dismissing the authentication area disarms any pending confirm", () => {
     const [instantiation] = blocks(surface, "LockPowerControls");
 
