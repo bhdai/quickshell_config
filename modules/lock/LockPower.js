@@ -1,16 +1,9 @@
 .pragma library
 
 /**
- * What a press on a lock-screen power control does, and how the control reads while it is
- * waiting for a confirming press.
- *
- * Extracted for the same reason the reveal rules are: there is no display to check it on,
- * and the interesting cases are the ones nobody clicks through by hand — arming shutdown
- * and then reaching for restart, or pressing suspend while something else is armed. Each
- * of those either takes the machine down or fails to, behind a locked screen.
- *
- * The confirm exists for unsaved work, not for security. None of this is a gate: a local
- * attacker can already hold the physical power button.
+ * What a press on a lock-screen power control does, and how the control reads while it waits for a
+ * confirming press. The confirmation protects unsaved work. It is not a security gate, because
+ * anyone at the machine can already hold the physical power button.
  */
 
 var Action = {
@@ -19,8 +12,7 @@ var Action = {
     PowerOff: "poweroff"
 };
 
-// Display order, left to right: least destructive first, so the pointer travels toward the
-// consequences rather than past them.
+// Display order, left to right, with the least destructive first.
 var Actions = [Action.Suspend, Action.Reboot, Action.PowerOff];
 
 function requiresConfirmation(action) {
@@ -34,9 +26,8 @@ function requiresConfirmation(action) {
  *          the action to run now — "" for neither
  */
 function press(action, pending) {
-    // The confirming press has to land on the control that asked for it. A press on a
-    // sibling moves the confirm there, so backing out of one destructive action by
-    // reaching for another never fires the one being backed out of.
+    // A press on another control moves the confirmation there instead of running the armed action, so
+    // backing out of one destructive action never triggers it.
     if (!requiresConfirmation(action) || pending === action)
         return {
             pending: "",
@@ -49,10 +40,8 @@ function press(action, pending) {
     };
 }
 
-// The glyphs the session screen already shows for these three actions, so the lock screen
-// is recognisably the same machine. It draws restart and shutdown from the shipped icon
-// assets and sleep from the icon font, and exactly one of the two functions below answers
-// for any given action.
+// Restart and shutdown use shipped icon assets and suspend uses the icon font, so exactly one of
+// these two functions answers for any action.
 
 function symbol(action) {
     switch (action) {
@@ -74,10 +63,6 @@ function iconSource(action) {
     }
 }
 
-/**
- * @param action the control being labelled
- * @param pending the action currently awaiting confirmation, "" if none
- */
 function label(action, pending) {
     if (action === pending)
         return "Confirm";

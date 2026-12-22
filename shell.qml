@@ -10,16 +10,11 @@ import qs.modules.wallpaper
 import qs.services
 
 ShellRoot {
-    // While the screen is locked, do not add, remove, or reorder the
-    // items in this list. A reloading generation matches its objects to
-    // the old one's by index position among their parent's children --
-    // never by id -- so reshaping this list orphans the lock's
-    // WlSessionLock and strands the session locked with no client, with
-    // qFatal if only the lock's index moved and silently otherwise.
-    // Editing the *contents* of any file, this one included, is safe.
-    // Recovery from a stranded session is on Hyprland's own lockdead
-    // screen; AGENTS.md covers developing the lock without ever
-    // reaching that state.
+    // While the screen is locked, do not add, remove or reorder the items in this list. A reload
+    // matches objects to the old generation by their index among their siblings, never by id, so
+    // reshaping the list orphans the WlSessionLock and leaves the session locked with no client.
+    // Editing the contents of any file, this one included, is safe. AGENTS.md covers recovery and
+    // how to develop the lock in a nested compositor.
 
     property var brightness: Brightness
     property var gameMode: GamingModeService
@@ -29,7 +24,6 @@ ShellRoot {
     property var powerProfile: PowerProfileService
     property var session: Session
 
-    // Initialize launcher services
     property var _appSearch: AppSearch
     property var _cliphist: Cliphist
     property var _emojis: Emojis

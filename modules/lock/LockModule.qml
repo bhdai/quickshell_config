@@ -3,23 +3,19 @@ import Quickshell.Wayland
 import qs.services
 
 /**
- * Hosts the shell's one and only WlSessionLock. `secure` is derived from a
- * process-global static, so a second one anywhere would make both report secure
- * whenever either is.
+ * Hosts the shell's only WlSessionLock. `secure` comes from a process-global static, so with a
+ * second one anywhere both would report secure whenever either is.
  *
- * No reloadableId: it looks like the mitigation for a reload while locked and is
- * not one. Matching is decided by index position among the enclosing propagator's
- * children and the id is never consulted — four paired runs in #57 confirmed it,
- * including one where the id changed mid-lock and the instance still matched.
- * What actually keeps the lock across a reload is the persisted state in `Lock`.
+ * There is no reloadableId because it would not help: a reload matches objects by index and never
+ * consults the id. What keeps the lock across a reload is the persisted state in `Lock`.
  */
 Scope {
     WlSessionLock {
         id: sessionLock
 
-        // The only correct mechanic. `unlock()` is a private slot that leaks into the
-        // metaobject and desyncs this binding, and an imperative write to `locked`
-        // destroys the binding permanently, after which nothing locks again.
+        // Never call `unlock()` or write to `locked`. `unlock()` is a private slot that leaks into the
+        // metaobject and desyncs this binding, and a write destroys the binding for good, after which
+        // nothing locks again.
         locked: Lock.lockRequested
 
         onLockedChanged: Lock.reportLocked(sessionLock.locked)

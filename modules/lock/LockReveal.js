@@ -1,15 +1,10 @@
 .pragma library
 
 /**
- * What a key press does to the lock surface's reveal transition.
- *
- * Extracted because there is no display to check it on: "any typing key reveals" and
- * "escape from an empty field returns to rest" are two rules whose edge cases — a bare
- * modifier, a chord, Return, escape with half a password entered — are invisible until
- * someone hits them behind a locked screen.
+ * What a key press does to the lock surface's reveal. Kept free of QML so that tests can cover the
+ * edge cases: a bare modifier, a chord, Return, and Escape with half a password entered.
  */
 
-// Named rather than boolean so a caller cannot invert the decision by accident.
 var Action = {
     None: "none",
     Reveal: "reveal",
@@ -17,9 +12,8 @@ var Action = {
     Rest: "rest"
 };
 
-// A key that types something a password field would accept. Qt hands out `text` for far
-// more than those: a control character for chords (Ctrl-A is 0x01) and for Return, and an
-// empty string for modifiers and arrows — so the printable range is the whole test.
+// Qt also reports `text` for keys that type nothing: a control character for chords (Ctrl-A is
+// 0x01) and Return, and an empty string for modifiers and arrows.
 function isTypingText(text) {
     if (!text)
         return false;
@@ -42,8 +36,7 @@ function keyAction(revealed, text, escape, passwordEmpty) {
     if (escape) {
         if (!revealed)
             return Action.None;
-        // Escape is one control with two steps, so a half-typed password is never carried
-        // back into the resting view.
+        // The first Escape clears, so that a half-typed password is never carried back to rest.
         return passwordEmpty ? Action.Rest : Action.ClearPassword;
     }
 

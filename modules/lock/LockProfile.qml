@@ -5,16 +5,13 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 /**
- * Avatar, username, and the resting copy that collapses away when the authentication area
- * reveals. Exactly one of these exists on a surface and it travels between the two
- * positions: two copies cross-faded would read as a swap rather than a movement, and would
- * load the same file twice.
+ * The avatar, the username and the resting copy that collapses when the authentication area
+ * reveals.
  */
 Column {
     id: root
 
-    // The convention SDDM, GDM and LightDM already read, so one file drives the lock
-    // screen and any future display manager rather than letting the two drift.
+    // The path that SDDM, GDM and LightDM also read.
     readonly property url avatarSource: `${Directories.home}/.face`
 
     property bool detailsVisible: true
@@ -28,8 +25,7 @@ Column {
         radius: width / 2
         color: Appearance.colors.colPrimaryContainer
 
-        // Drawn under the image, so a missing or unreadable ~/.face is a themed circle
-        // with a person in it rather than a broken image or a hole in the composition.
+        // Shown when ~/.face is missing or unreadable.
         MaterialSymbol {
             anchors.centerIn: parent
             visible: face.status !== Image.Ready
@@ -70,8 +66,6 @@ Column {
         clip: true
         opacity: root.detailsVisible ? 1 : 0
 
-        // The appear tier, not the travel one: the copy collapses while the profile it sits
-        // under is still travelling, and matching the two would merge them into one movement.
         Behavior on implicitHeight {
             NumberAnimation {
                 duration: Appearance.animation.compositionAppear.riseDuration

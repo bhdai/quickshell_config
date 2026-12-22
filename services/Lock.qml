@@ -8,82 +8,64 @@ import Quickshell.Services.Pam
 import "LockLogic.js" as LockLogic
 
 /**
- * Owns everything security-relevant about the lock screen: the state machine, the
- * PAM conversation, the persisted lock state and the single-winner latch.
+ * Owns everything security-relevant about the lock screen: the state machine, the PAM
+ * conversations and the persisted lock state.
  *
- * The lock surface reads this singleton and calls `submit()`. It never sees the
- * WlSessionLock, so there is no object on which the view layer could set `locked`;
- * the only clear is `priv.grant()`, which is reachable only from a PamResult.Success.
+ * The surface reads this singleton and calls `submit()`. It never sees the WlSessionLock, so the
+ * view layer has nothing on which it could set `locked`. Only `priv.grant()` unlocks, and it is
+ * reachable only from a PamResult.Success.
  *
- * Two contexts run here, against two policies, at the same time. That is a hard
- * constraint rather than a preference: pam_fprintd blocks in its D-Bus verify loop for up
- * to ninety seconds without ever calling the conversation function, so under one combined
- * policy the password could not be submitted while a scan was still running. First success
- * wins, the latch makes it the only one, and the two never touch otherwise — a rejected
- * finger does not abort the password conversation, clear its field or steal its focus.
+ * The password and the fingerprint run in two contexts against two policies at the same time.
+ * pam_fprintd blocks for up to ninety seconds without calling the conversation function, so under
+ * one combined policy the password could not be submitted during a scan. The first success wins,
+ * and a rejected finger does not disturb the password conversation.
  *
- * Three behaviours that are correct but surprising, recorded rather than fixed:
+ * Three behaviours are correct but surprising:
  *
- * - An expired password still unlocks. PamContext calls pam_authenticate and nothing
- *   else, so the account stack never runs and expiry is never evaluated. That is right
- *   for a locker: it guards a session the user already authenticated into rather than
- *   granting a new one, and hyprlock and swaylock behave the same way.
- * - Clearing `password` does not zero memory. QML strings are immutable and garbage
- *   collected, so assigning "" drops the reference and leaves the old bytes for the
- *   collector. No option available in QML does better; the password is dropped as
- *   early as possible instead.
- * - The fingerprint context holds the reader claimed for the whole lock, re-claiming it
- *   every scan cycle. No other fingerprint consumer can use the device while the screen
- *   is locked. That is the price of "touch the reader to wake and unlock in one motion",
- *   which is the best property this design has.
+ * - An expired password still unlocks. PamContext calls only pam_authenticate, so the account
+ *   stack never runs. That suits a locker, which guards a session that is already authenticated;
+ *   hyprlock and swaylock behave the same way.
+ * - Clearing `password` does not zero memory. QML strings are immutable and garbage collected, so
+ *   the password is dropped as early as possible instead.
+ * - The fingerprint context keeps the reader claimed for the whole lock, so nothing else can use
+ *   it while the screen is locked. That is the price of unlocking with a single touch.
  */
 Singleton {
     id: root
 
-    // Drives WlSessionLock.locked, and is the only thing that does. Readonly here and
-    // backed by an object the rest of the shell cannot name, so nothing outside this
-    // file can clear the lock.
+    // Drives WlSessionLock.locked, and is the only thing that does. It is readonly and backed by an
+    // object that nothing outside this file can name, so nothing else can clear the lock.
     readonly property bool lockRequested: persist.locked
 
-    // Compositor-confirmed: every output is covered and no unlocked content can be
-    // visible. `lockRequested` is only the request.
+    // Confirmed by the compositor: every output is covered. `lockRequested` is only the request.
     readonly property bool secure: priv.secure
 
     readonly property string lockState: priv.lockState
     readonly property string message: priv.message
 
-    // How the message should read, as a LockLogic.MessageRole. It is the result code the
-    // surface treats the outcome by, never the message text: lockout copy is translated and
-    // reworded by whatever module sent it, so matching on it would break outside an English
-    // locale, while the code is the same value on every machine.
+    // A LockLogic.MessageRole. The surface styles the outcome by this rather than by the message
+    // text, which PAM modules translate and reword.
     readonly property string messageRole: priv.messageRole
 
-    // The password lives here rather than on a surface so that every output's field
-    // edits the same string and mirrored monitors stay in sync while typing.
+    // Held here rather than on a surface so that the fields on every output stay in sync.
     property string password: ""
 
-    // How many characters went out with the last response. The password is dropped at
-    // submit rather than kept until the result arrives, so this is what lets the field
-    // keep showing its dots while authentication is in flight. Length only, never content.
+    // The length of the last response. The password is dropped at submit, so this is what lets the
+    // field keep showing its dots while authentication is in flight.
     property int submittedLength: 0
 
-    // Whether the surfaces are showing the authentication area or resting. View state
-    // rather than lock state, held here for the same reason the password is: the mirrored
-    // output reveals and dismisses with the one holding keyboard focus. Nothing reads it
-    // on the way to a grant.
+    // Whether the surfaces show the authentication area. This is view state, held here only so that
+    // every output reveals and dismisses together. Nothing reads it on the way to a grant.
     property bool authRevealed: false
 
     readonly property bool acceptingInput: priv.lockState === LockLogic.State.Locked && priv.promptReady && pam.active
     readonly property bool authenticating: priv.lockState === LockLogic.State.Authenticating
 
-    // What the fingerprint affordance should show, as a LockLogic.Fingerprint. Absent
-    // until the reader has proven itself by talking, so a machine without one — or
-    // without an enrolment, or with fprintd down — offers nothing rather than offering
-    // something that cannot happen.
+    // A LockLogic.Fingerprint. It stays Absent until the reader has spoken, so a machine with no
+    // reader, no enrolment or no fprintd offers nothing.
     readonly property string fingerprintState: LockLogic.fingerprintState(priv.fingerprintAvailable, priv.fingerprintStopped, priv.fingerprintFeedback)
 
-    // Prompt text and echo behaviour come from the conversation, so changing the PAM
-    // policy does not require changing the UI.
+    // Taken from the conversation, so changing the PAM policy does not require changing the UI.
     readonly property string prompt: priv.promptReady ? pam.message : ""
     readonly property bool echoResponse: pam.responseVisible
 
@@ -98,54 +80,46 @@ Singleton {
         priv.dispatch(LockLogic.Event.Submit);
     }
 
-    // Reported by the lock host. `secure` is an input as well as an output: it re-rises
-    // on every preserved hot reload.
+    // Reported by the lock host. `secure` rises again on every hot reload that keeps the lock.
     function reportSecure(secure: bool): void {
         priv.secure = secure;
         priv.dispatch(secure ? LockLogic.Event.Secure : LockLogic.Event.Insecure);
     }
 
-    // `locked` can go false without QML asking — the compositor sends `finished` when it
-    // denies the lock or hands it to someone else. Nothing authenticated, so reconcile
-    // rather than treating it as an unlock.
+    // `locked` can go false without QML asking, because the compositor sends `finished` when it
+    // denies the lock or hands it to someone else. Nothing authenticated, so this is a denial
+    // rather than an unlock.
     function reportLocked(locked: bool): void {
         if (!locked && persist.locked)
             priv.dispatch(LockLogic.Event.Denied);
     }
 
     onPasswordChanged: {
-        // Typing is the start of a new attempt, and the last attempt's verdict is not about
-        // it — leaving it up would still be saying "password incorrect" about a password
-        // nobody has submitted yet. The account-lockout notice cannot be lost this way: that
-        // failure leaves the context un-armed, so there is nothing to type into.
+        // Typing starts a new attempt, so the verdict on the last one goes. The lockout notice cannot
+        // be lost this way: that failure leaves the context un-armed, with nothing to type into.
         if (root.password.length > 0) {
             priv.message = "";
             priv.messageRole = LockLogic.MessageRole.None;
         }
 
-        // Walking away must not leave half a password sitting on screen where the next person
-        // to touch the machine can count the characters. Silent by design: it writes no
-        // message of its own.
+        // An abandoned password must not stay on screen, where its characters can be counted.
         if (root.password.length > 0 && priv.lockState === LockLogic.State.Locked)
             idleClear.restart();
         else
             idleClear.stop();
     }
 
-    // Reload matches this object by its index among the singleton's children. Adding a
-    // child above it while the screen is locked drops the persisted state, and the lock
-    // goes with it.
+    // A reload matches this object by its index among the singleton's children. Adding a child above
+    // it while the screen is locked drops the persisted state, and the lock with it.
     PersistentProperties {
         id: persist
 
-        // Without this surviving a reload, saving any loaded QML file while locked
-        // opens the screen: the new generation constructs the property as false and the
-        // binding writes it straight through to the compositor. Observed, twice, in #57.
+        // If this did not survive a reload, saving any loaded QML file while locked would open the
+        // screen: the new generation starts with false, and the binding passes that straight to the
+        // compositor.
         property bool locked: false
     }
 
-    // Declared below PersistentProperties rather than above it, because that object is
-    // matched across a reload by its index among these children.
     Timer {
         id: idleClear
 
@@ -153,27 +127,21 @@ Singleton {
         onTriggered: root.password = ""
     }
 
-    // Every arm of the reader goes through here rather than starting it inline. Restarting
-    // a context from inside its own completion handler is reentrancy resting on emission
-    // order, and the delay bounds the blast radius if the stop-or-retry classification is
-    // ever wrong: an unbounded fork loop becomes a few attempts a second, which is a bug
-    // you notice in the journal rather than a wedged laptop behind a locked screen. It is
-    // invisible either way — lifting and replacing a finger takes far longer.
+    // Every arm of the reader goes through this delay. Restarting a context from inside its own
+    // completion handler would depend on emission order, and if the stop-or-retry decision is ever
+    // wrong, the delay limits a fork loop to a few attempts a second.
     Timer {
         id: fingerprintArm
 
-        // The gap for an ordinary re-arm. `interval` itself is written by both arm paths
-        // — the retry one substitutes a backoff — so it is held here rather than being
-        // the property's own default, which a single backoff would overwrite for good.
+        // Held apart from `interval` because the retry path writes a backoff there.
         readonly property int promptInterval: 250
 
         interval: promptInterval
         onTriggered: priv.armFingerprint()
     }
 
-    // A rejected scan re-arms immediately, and the module greets the new cycle within
-    // milliseconds, so without this the feedback would be replaced by "touch the reader"
-    // before it could be read.
+    // A rejected scan re-arms at once and the module greets the new cycle within milliseconds, so
+    // without this hold the feedback would be replaced before it could be read.
     Timer {
         id: fingerprintFeedbackHold
 
@@ -181,8 +149,7 @@ Singleton {
         onTriggered: priv.fingerprintFeedback = LockLogic.Fingerprint.Armed
     }
 
-    // The machine and the grant live in an unnamed child so that nothing outside this
-    // file can name them. `Lock.submit()` is the whole of the view layer's reach.
+    // Unnamed outside this file, so `Lock.submit()` is the whole of the view layer's reach.
     QtObject {
         id: priv
 
@@ -191,49 +158,36 @@ Singleton {
         property string message: ""
         property string messageRole: LockLogic.MessageRole.None
 
-        // Set once a grant has fired, so a second success in the same cycle is a no-op.
-        // Cleared when a new lock is raised.
+        // Makes a second success in the same lock a no-op.
         property bool granted: false
 
-        // Whether a response actually went out since the context was armed. A locked-out
-        // account fails the pam_authenticate preauth before anything is typed; re-arming
-        // on that failure spins and hammers the failure counter.
+        // Whether a response was sent since the context was armed. See LockLogic.passwordAction.
         property bool respondedThisCycle: false
 
-        // One response per prompt, never replayed across prompts — that is what stops a
-        // multi-prompt stack silently degrading into a single factor.
+        // One response per prompt, never replayed, which is what stops a multi-prompt stack from
+        // degrading into a single factor.
         property bool promptReady: false
 
         property string lastErrorMessage: ""
 
-        // Whether the reader has ever spoken this lock. The module sends its prompt only
-        // after enumerating devices, finding an enrolled finger and claiming the reader,
-        // so one message is the whole of the availability check — no D-Bus probe, no
-        // subprocess on the lock path, and no staleness window. Sticky, so the affordance
-        // does not blink out between scan cycles.
+        // Whether the reader has spoken during this lock. The module speaks only after it has claimed a
+        // reader with an enrolled finger, so one message is the whole availability check. It is not
+        // reset between scans, so the chip does not blink out.
         property bool fingerprintAvailable: false
 
-        // Whether a message arrived since this scan cycle was armed. Resets on every arm,
-        // and is the only thing that separates a thirty-second timeout from a reader that
-        // is not there.
+        // Reset on every arm. See LockLogic.fingerprintAction.
         property bool fingerprintSawMessage: false
 
-        // Set once the retry budget below is spent, and so for the rest of this lock
-        // session. Nothing but a new lock clears it: by that point the evidence says the
-        // device is gone for good, and re-arming on that is the fork loop.
+        // Set once the retry budget is spent. Only a new lock clears it.
         property bool fingerprintStopped: false
 
-        // Re-arms spent against a reader that refused to start, this lock session. Reset
-        // by any message, because a module that spoke has claimed a working reader — so a
-        // wedge later in the same lock gets the whole budget again rather than the
-        // remainder of one spent on an unrelated stumble hours earlier.
+        // Re-arms spent on a reader that refused to start. Any message resets it, because a module that
+        // spoke has claimed a working reader.
         property int fingerprintRetries: 0
 
         property string fingerprintFeedback: LockLogic.Fingerprint.Armed
 
-        // The last non-prompt message PAM sent this cycle. Kept because it is the only
-        // evidence account lockout exists: the stack refuses with a plain failure and
-        // explains itself here and nowhere else.
+        // The last non-prompt message PAM sent this cycle, and the only evidence of an account lockout.
         property string conversationMessage: ""
 
         function dispatch(event: string): void {
@@ -286,7 +240,7 @@ Singleton {
         }
 
         function arm(): void {
-            // Idempotent, because `secure` rises again on every preserved hot reload.
+            // `secure` rises again on every hot reload that keeps the lock.
             if (pam.active)
                 return;
 
@@ -296,10 +250,8 @@ Singleton {
             priv.conversationMessage = "";
             pam.start();
 
-            // A bad policy path or an unresolvable user logs and returns without emitting
-            // anything at all, so the active flag is the only evidence a conversation
-            // exists. Waiting for a completion that will never arrive would hang the lock
-            // on a mute failure.
+            // A bad policy path or an unresolvable user logs and returns without emitting anything, so
+            // the active flag is the only evidence that a conversation exists.
             if (!pam.active) {
                 const action = LockLogic.errorAction(LockLogic.PamError.StartFailed);
                 priv.message = priv.lastErrorMessage || action.message;
@@ -316,37 +268,27 @@ Singleton {
             if (priv.fingerprintStopped)
                 return;
 
-            // Explicit, because the retry path writes this same property: without it a
-            // scan following a backoff would inherit that backoff's interval.
+            // The retry path may have left a backoff here.
             fingerprintArm.interval = fingerprintArm.promptInterval;
             fingerprintArm.restart();
         }
 
         function armFingerprint(): void {
-            // Idempotent for the same reason arm() is: `secure` rises again on every
-            // preserved hot reload.
             if (priv.fingerprintStopped || fingerprint.active)
                 return;
 
             priv.fingerprintSawMessage = false;
             fingerprint.start();
 
-            // A missing quickshell-fprint policy returns false having emitted nothing at
-            // all, so no completion will ever arrive and this is the only place that
-            // refusal is observable. It goes through the same budget as every other stop:
-            // the refusal is identical whether the policy is missing or the reader is
-            // mid-reset, and only spending the retries tells the two apart. The password
-            // is untouched either way — the factors are independent, and a missing file
-            // for one is the install step not having been run rather than an attack.
+            // A missing quickshell-fprint policy, or a reader in mid-reset, returns false without
+            // emitting anything, so no completion will arrive. Only spending the retry budget tells the
+            // two apart.
             if (!fingerprint.active)
                 priv.stopOrRetryFingerprint();
         }
 
-        // A stop is a verdict on this attempt, not on the reader. Hardware that wedges
-        // comes back on its own — measured here, a reader that fell off the USB bus was
-        // re-enumerated about a second later — so the budget is spent before the chip is
-        // taken away for the rest of the lock. Exhausting it lands exactly where the
-        // unconditional stop used to.
+        // A stop is a verdict on this attempt rather than on the reader, which can wedge and come back
+        // within seconds, so the budget is spent before the chip goes away for the rest of the lock.
         function stopOrRetryFingerprint(): void {
             const delay = LockLogic.fingerprintRetryDelay(priv.fingerprintRetries);
             if (delay < 0) {
@@ -363,9 +305,8 @@ Singleton {
             fingerprintArm.stop();
             fingerprintFeedbackHold.stop();
 
-            // abort() severs the conversation's signals before deleting it and SIGKILLs
-            // the PAM child, so nothing arrives afterwards and no generation counter is
-            // needed to reject it.
+            // abort() cuts the conversation's signals before deleting it, so nothing can arrive
+            // afterwards.
             if (fingerprint.active)
                 fingerprint.abort();
         }
@@ -386,19 +327,16 @@ Singleton {
             priv.disarm();
             priv.disarmFingerprint();
 
-            // Before the lock is released, so a fingerprint win never hands back a desktop
-            // with a half-typed password still sitting in the field of a surface that is
-            // about to be destroyed.
+            // Cleared before the lock is released, so that a fingerprint win never leaves a half-typed
+            // password behind.
             root.password = "";
             root.submittedLength = 0;
             priv.message = "";
             priv.messageRole = LockLogic.MessageRole.None;
             persist.locked = false;
 
-            // A fingerprint touch is USB traffic rather than compositor input, so nothing
-            // wakes the display on that path and the user would be handed an unlocked
-            // desktop on a black screen. Harmless after a password unlock, where typing
-            // already woke it.
+            // A fingerprint touch is not compositor input, so nothing else wakes the display and the
+            // user would be handed an unlocked desktop on a black screen.
             Hyprland.dispatch('hl.dsp.dpms({ action = "enable" })');
         }
 
@@ -434,10 +372,9 @@ Singleton {
     PamContext {
         id: pam
 
-        // configDirectory is left at its /etc/pam.d default. A relative one resolves
-        // against this QML file, which would make the authentication policy user-writable
-        // — a complete bypass. `user` is left unset so it resolves the real uid of this
-        // process, which is the session owner by construction.
+        // configDirectory is left at its /etc/pam.d default. A relative one resolves against this QML
+        // file, which would make the authentication policy user-writable: a complete bypass. `user` is
+        // left unset so that it resolves to the uid of this process, which owns the session.
         config: "quickshell-lock"
 
         onPamMessage: {
@@ -446,8 +383,7 @@ Singleton {
                 return;
             }
 
-            // Non-prompt messages carry what the result code cannot, notably the account
-            // lockout text and how long it lasts.
+            // Non-prompt messages carry what the result code cannot, notably the lockout text.
             priv.conversationMessage = pam.message;
             priv.message = pam.message;
             priv.messageRole = pam.messageIsError ? LockLogic.MessageRole.Error : LockLogic.MessageRole.None;
@@ -463,9 +399,8 @@ Singleton {
             priv.applyEffects(action.effects);
         }
 
-        // Diagnostic only. A completed(PamResult.Error) always follows, and that
-        // completion is the single terminal transition — treating both as terminal
-        // double-fires the machine.
+        // Diagnostic only: a completed(PamResult.Error) always follows, and that completion is the
+        // single terminal transition.
         onError: error => {
             priv.lastErrorMessage = LockLogic.errorAction(priv.errorName(error)).message;
         }
@@ -474,23 +409,16 @@ Singleton {
     PamContext {
         id: fingerprint
 
-        // A separate root-owned policy, carrying pam_fprintd with max-tries=1 and
-        // deliberately no failure counter: a password lockout must not be able to disable
-        // the reader. The retry loop lives in QML instead, which is what stops the module
-        // blocking for ninety seconds in one call.
+        // A separate root-owned policy with pam_fprintd at max-tries=1 and deliberately no failure
+        // counter, so that a password lockout cannot disable the reader. The retry loop lives in QML
+        // so that the module cannot block for ninety seconds in one call.
         config: "quickshell-fprint"
 
         onPamMessage: {
-            // Never responded to, and there is nothing here to respond to: this stack has
-            // no response-requiring prompt. The generic "one response per prompt" rule the
-            // password context follows exists to stop a multi-prompt stack degrading into
-            // a single factor, and with no prompt there is no such hazard to guard.
+            // This stack has no prompt that needs a response, so none is ever sent.
             priv.fingerprintSawMessage = true;
             priv.fingerprintAvailable = true;
 
-            // The module speaks only once it has claimed a working reader, so this is
-            // proof the hardware recovered and the spent retries were the wedge rather
-            // than a policy that will refuse forever.
             priv.fingerprintRetries = 0;
         }
 
@@ -501,9 +429,8 @@ Singleton {
             if (action.feedback === LockLogic.Fingerprint.Rejected)
                 fingerprintFeedbackHold.restart();
 
-            // Only a win is dispatched. A failed scan leaves the password machine exactly
-            // where it was — mid-authentication if a response is in flight, resting
-            // otherwise — and writes nothing into its message.
+            // Only a win is dispatched. A failed scan leaves the password machine and its message
+            // exactly as they were.
             if (action.event)
                 priv.dispatch(action.event);
 
@@ -514,15 +441,14 @@ Singleton {
     IpcHandler {
         target: "lock"
 
-        // Value-matched by hypridle's lock_cmd: `qs ipc call` exits 0 even when the
-        // target or function is missing, so the returned value is the only thing that
-        // distinguishes a raised lock from a shell that failed to load this module.
+        // hypridle's lock_cmd matches on the returned value, because `qs ipc call` exits 0 even when
+        // the target or function is missing.
         function lock(): bool {
             return root.requestLock();
         }
 
-        // There is deliberately no unlock: it would reintroduce an unauthenticated,
-        // same-uid clear of an active lock screen.
+        // There is deliberately no unlock: any process of the same user could clear the lock without
+        // authenticating.
         function isLocked(): bool {
             return root.secure;
         }

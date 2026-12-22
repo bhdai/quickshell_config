@@ -6,25 +6,15 @@ import qs.services
 import "LockPower.js" as LockPower
 
 /**
- * Suspend, restart and shutdown, usable without authenticating.
- *
- * Unauthenticated is the decision rather than an oversight: a local attacker can already
- * hold the physical power button, so gating these buys no security while costing the case
- * the controls exist for — suspending the laptop from the lock screen before closing the
- * lid. Nothing here reads the lock state, which is what keeps that from drifting.
- *
- * The confirm on restart and shutdown guards unsaved work, not the session.
- *
- * Lock-owned rather than the session screen's button: that button has no confirm state and
- * is sized for a centred grid, and growing a shared type to serve a requirement only this
- * screen has is what the surgical-changes rule exists to stop. The two look like one system
- * because they draw on the same Appearance tokens, not because they share a type.
+ * Suspend, restart and shutdown, deliberately usable without authenticating: anyone at the machine
+ * can already hold the physical power button, so a gate would add no security and would prevent
+ * suspending from the lock screen.
  */
 RowLayout {
     id: root
 
-    // The action awaiting a confirming press, "" if none. It lives here rather than on the
-    // Lock singleton because nothing on the unlock path has any business reading it.
+    // The action awaiting a confirming press, "" if none. It is not on the Lock singleton because
+    // nothing on the unlock path should read it.
     property string pending: ""
 
     spacing: Appearance.font.pixelSize.normal
@@ -67,17 +57,12 @@ RowLayout {
                 padding: 0
                 buttonRadius: Appearance.rounding.full
 
-                // The armed control turns the error role on itself, so what is about to
-                // happen is legible from the colour before the label is read.
                 colBackground: control.armed ? Appearance.colors.colErrorContainer : Appearance.colors.colLayer2
                 colBackgroundHover: control.armed ? Appearance.colors.colErrorContainerHover : Appearance.colors.colLayer2Hover
                 colRipple: control.armed ? Appearance.colors.colErrorContainerActive : Appearance.colors.colPrimaryActive
 
                 onClicked: root.press(control.modelData)
 
-                // Two icon sources for the same reason the session button has two: restart
-                // and shutdown are shipped assets, sleep is an icon-font glyph, and exactly
-                // one of them answers for any one action.
                 contentItem: Item {
                     Loader {
                         anchors.centerIn: parent
