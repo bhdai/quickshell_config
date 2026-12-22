@@ -55,7 +55,9 @@ Item {
 
         // Window pill repeater - each window gets its own pill
         Repeater {
-            model: visibleWindows
+            model: ScriptModel {
+                values: root.visibleWindows
+            }
 
             delegate: MouseArea {
                 id: windowPillArea
