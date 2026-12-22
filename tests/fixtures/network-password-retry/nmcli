@@ -2,6 +2,8 @@
 
 set -euo pipefail
 
+printf '%s\n' "$*" >>"$NETWORK_PASSWORD_RETRY_STATE.args"
+
 if [[ "$*" == "dev wifi connect Test Network" ]]; then
     attempt=0
     if [[ -f "$NETWORK_PASSWORD_RETRY_STATE" ]]; then
@@ -15,6 +17,16 @@ if [[ "$*" == "dev wifi connect Test Network" ]]; then
         exit 10
     fi
     exit "${NETWORK_PASSWORD_RETRY_EXIT_CODE:-0}"
+fi
+
+if [[ "$*" == "-g UUID,NAME,TYPE connection show" ]]; then
+    echo "test-uuid:Test Network:802-11-wireless"
+fi
+
+if [[ "$*" == "connection edit uuid test-uuid" ]]; then
+    while read -r line && [[ "$line" != quit ]]; do
+        printf '%s\n' "$line"
+    done >"$NETWORK_PASSWORD_RETRY_STATE.edit"
 fi
 
 if [[ "$*" == "radio wifi" ]]; then

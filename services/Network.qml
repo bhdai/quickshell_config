@@ -221,7 +221,14 @@ Singleton {
         // TODO: enterprise wifi with username
         network.askingPassword = false;
         root.wifiConnectTarget = network;
-        changePasswordProc.exec(["nmcli", "connection", "modify", network.ssid, "wifi-sec.psk", password]);
+        root.withConnectionUuid(network.ssid, uuid => {
+            if (!uuid) {
+                changePasswordProc.reconnect();
+                return;
+            }
+            changePasswordProc.password = password;
+            changePasswordProc.exec(["nmcli", "connection", "edit", "uuid", uuid]);
+        });
     }
 
     Process {
@@ -264,11 +271,24 @@ Singleton {
 
     Process {
         id: changePasswordProc
-        onExited: {
-            // Re-attempt connection after changing password
+
+        property string password
+
+        function reconnect(): void {
             connectProc.running = false;
             connectProc.running = true;
         }
+
+        // The password goes through nmcli's editor on stdin because `connection modify` would
+        // take it as an argument, and /proc shows every process's arguments to every user.
+        stdinEnabled: true
+        onStarted: {
+            write(`set wifi-sec.psk ${changePasswordProc.password}\nsave persistent\nquit\n`);
+            changePasswordProc.password = "";
+        }
+        // The editor echoes its input to stdout, so it is drained rather than logged.
+        stdout: SplitParser {}
+        onExited: reconnect()
     }
 
     Process {
