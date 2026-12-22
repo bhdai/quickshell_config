@@ -2,9 +2,7 @@ pragma Singleton
 import Quickshell
 import "fuzzysort.js" as FuzzySort
 
-/**
- * Wrapper for FuzzySort to play nicely with Quickshell's imports
- */
+// Exposes the fuzzysort JavaScript library as a singleton importable through `qs.*`.
 Singleton {
     function go(...args) {
         return FuzzySort.go(...args)

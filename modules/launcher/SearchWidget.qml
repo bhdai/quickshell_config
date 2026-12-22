@@ -8,9 +8,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 
-/**
- * SearchWidget - Main search container with results list
- */
 Item {
     id: root
 
@@ -47,14 +44,12 @@ Item {
     }
 
     Keys.onPressed: event => {
-        // Prevent Esc from registering here (handled by parent)
+        // The parent handles Escape.
         if (event.key === Qt.Key_Escape)
             return;
 
-        // Vim-style navigation: Ctrl+J = down, Ctrl+K = up
         if (event.modifiers & Qt.ControlModifier) {
             if (event.key === Qt.Key_J) {
-                // Move down in results
                 if (appResults.currentIndex < appResults.count - 1) {
                     appResults.currentIndex++;
                     appResults.currentItem?.forceActiveFocus();
@@ -63,7 +58,6 @@ Item {
                 return;
             }
             if (event.key === Qt.Key_K) {
-                // Move up in results (or focus search bar if at top)
                 if (appResults.currentIndex > 0) {
                     appResults.currentIndex--;
                     appResults.currentItem?.forceActiveFocus();
@@ -75,7 +69,6 @@ Item {
             }
         }
 
-        // Arrow key navigation (keep for compatibility)
         if (event.key === Qt.Key_Down) {
             if (appResults.currentIndex < appResults.count - 1) {
                 appResults.currentIndex++;
@@ -95,7 +88,6 @@ Item {
             return;
         }
 
-        // Handle Backspace: focus and delete character if not focused
         if (event.key === Qt.Key_Backspace) {
             if (!searchBar.searchInput.activeFocus) {
                 root.focusSearchInput();
@@ -121,7 +113,6 @@ Item {
             return;
         }
 
-        // Type-to-search: focus search bar on printable characters (but not Ctrl+key combos)
         if (event.text && event.text.length === 1 && !(event.modifiers & Qt.ControlModifier) && event.key !== Qt.Key_Enter && event.key !== Qt.Key_Return && event.key !== Qt.Key_Delete && event.text.charCodeAt(0) >= 0x20) {
             if (!searchBar.searchInput.activeFocus) {
                 root.focusSearchInput();
@@ -133,7 +124,6 @@ Item {
         }
     }
 
-    // Shadow effect
     DropShadow {
         anchors.fill: searchWidgetContent
         source: searchWidgetContent
@@ -218,12 +208,10 @@ Item {
                 KeyNavigation.up: searchBar
                 highlightMoveDuration: 100
                 
-                // Enable mouse wheel scrolling and proper interaction
                 interactive: true
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.VerticalFlick
                 
-                // Handle mouse wheel explicitly for overlay windows
                 WheelHandler {
                     onWheel: event => {
                         appResults.flick(0, event.angleDelta.y * 3)
@@ -231,7 +219,6 @@ Item {
                     }
                 }
                 
-                // ScrollBar for visual feedback - only visible when scrolling
                 ScrollBar.vertical: ScrollBar {
                     id: scrollBar
                     policy: ScrollBar.AsNeeded
@@ -239,7 +226,7 @@ Item {
                     minimumSize: 0.1
                     width: 2
                     
-                    background: Item {} // Remove the track/line indicator
+                    background: Item {}
                     
                     contentItem: Rectangle {
                         implicitWidth: 2
@@ -275,7 +262,6 @@ Item {
         }
     }
 
-    // Focus the search input when component is created
     Component.onCompleted: {
         focusSearchInput();
     }

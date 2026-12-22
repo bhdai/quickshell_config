@@ -14,7 +14,6 @@ QtObject {
         Monospace
     }
 
-    // General stuff
     property string type: ""
     property var fontType: LauncherSearchResult.FontType.Normal
     property string name: ""
@@ -28,7 +27,7 @@ QtObject {
     }
     property var actions: []
 
-    // Stuff needed for DesktopEntry
+    // For desktop entry results.
     property string id: ""
     property bool shown: true
     property string comment: ""
@@ -36,6 +35,5 @@ QtObject {
     property string genericName: ""
     property list<string> keywords: []
 
-    // Extra stuff to allow for more flexibility
     property string category: type
 }

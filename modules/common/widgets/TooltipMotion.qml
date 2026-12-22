@@ -2,14 +2,8 @@ import QtQuick
 import qs.modules.common
 
 /**
- * The tooltip's entrance: scale 0.8 → 1 with a fade, played once when `target` is created.
- *
- * There is no exit half. Tooltips here hide the instant the pointer leaves, so the surface is
- * already gone by the time an exit animation would run.
- *
- * `animate: false` skips straight to the resting state. TooltipManager sets it that way when
- * another tooltip was on screen a moment ago, so dragging along a row of bar icons reads as
- * one chip travelling rather than one entrance per icon, none of them finishing.
+ * The tooltip's enter animation, played once on creation unless `animate` is false. There is no
+ * exit animation, because the surface is gone as soon as the pointer leaves.
  */
 Item {
     id: root

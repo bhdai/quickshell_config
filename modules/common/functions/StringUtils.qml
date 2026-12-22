@@ -1,29 +1,15 @@
 pragma Singleton
 import Quickshell
 
-/**
- * String utility functions for the launcher
- */
 Singleton {
     id: root
 
-    /**
-     * Escapes HTML special characters in a string.
-     * @param { string } str
-     * @returns { string }
-     */
     function escapeHtml(str) {
         if (typeof str !== 'string')
             return str;
         return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    /**
-     * Removes the given prefix from the string if present.
-     * @param { string } str
-     * @param { string } prefix
-     * @returns { string }
-     */
     function cleanPrefix(str, prefix) {
         if (str.startsWith(prefix)) {
             return str.slice(prefix.length);
@@ -31,21 +17,12 @@ Singleton {
         return str;
     }
 
-    /**
-     * Cleans a cliphist entry by removing leading digits and tab.
-     * @param { string } str
-     * @returns { string }
-     */
+    // Strips the numeric id and tab that prefix each `cliphist list` line.
     function cleanCliphistEntry(str) {
         return str.replace(/^\d+\t/, "");
     }
 
-    /**
-     * Removes the first matching prefix from the string if present.
-     * @param { string } str
-     * @param { string[] } prefixes
-     * @returns { string }
-     */
+    // Strips only the first entry of `prefixes` that matches.
     function cleanOnePrefix(str, prefixes) {
         for (let i = 0; i < prefixes.length; ++i) {
             if (str.startsWith(prefixes[i])) {
@@ -55,11 +32,8 @@ Singleton {
         return str;
     }
 
-    /**
-     * Escapes single quotes in shell commands
-     * @param { string } str
-     * @returns { string }
-     */
+    // Escapes `str` for use inside a single-quoted shell string. The caller supplies the
+    // surrounding quotes.
     function shellSingleQuoteEscape(str) {
         return String(str).replace(/'/g, "'\\''");
     }

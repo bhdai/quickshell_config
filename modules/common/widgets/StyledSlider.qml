@@ -41,9 +41,7 @@ Slider {
     property real waveFrequency: 6
     property real waveFps: 60
 
-    // Inset icon API
     property string insetIconSource: ""
-    // default single-color for backward compat; override Active/Inactive to customize
     property color insetIconColor: handleColor
     property color insetIconColorActive: insetIconColor
     property color insetIconColorInactive: insetIconColor
@@ -101,7 +99,6 @@ Slider {
         width: parent.width
         implicitHeight: trackWidth
 
-        // Fill left
         Loader {
             anchors {
                 verticalCenter: parent.verticalCenter
@@ -153,7 +150,6 @@ Slider {
             }
         }
 
-        // Fill right
         Rectangle {
             anchors {
                 verticalCenter: parent.verticalCenter
@@ -168,7 +164,6 @@ Slider {
             bottomLeftRadius: root.unsharpenRadius
         }
 
-        // Inset icon inside the track
         Loader {
             id: insetIconLoader
             anchors.fill: parent
@@ -192,13 +187,11 @@ Slider {
                     color: insetIconContainer.placeOnLeft ? root.insetIconColorActive : root.insetIconColorInactive
                     source: root.insetIconSource
                     anchors.verticalCenter: parent.verticalCenter
-                    // Place at the start of the respective segment
                     x: insetIconContainer.placeOnLeft ? (root.insetIconPadding) : ((parent.width - insetIconContainer.rightWidth) + root.insetIconPadding)
                 }
             }
         }
 
-        // Stop indicators
         Repeater {
             model: root.stopIndicatorValues
             TrackDot {
@@ -219,8 +212,6 @@ Slider {
         radius: width / 2
         color: root.handleColor
 
-        // property bool hovered: handleMouseArea.containsMouse
-
         MouseArea {
             id: handleMouseArea
             anchors.fill: parent
@@ -229,8 +220,7 @@ Slider {
             onPressed: mouse => mouse.accepted = false
         }
 
-        // The unified tooltip's chrome, but not its behaviour: this is a value readout that
-        // tracks a dragging handle, so it stays bound to `pressed` rather than to hover.
+        // Not a Tooltip, because this value readout follows `pressed` rather than hover.
         TooltipContainer {
             id: tooltip
             visible: root.showTooltip && root.pressed

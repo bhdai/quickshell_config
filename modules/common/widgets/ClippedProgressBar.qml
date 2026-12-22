@@ -14,7 +14,7 @@ Item {
     property real value: 0
     property bool showNob: false
     property bool nobFilled: false
-    property real gap: 1 // gap between bar and nob
+    property real gap: 1
     property real nobWidth: 2
 
     property font font: Qt.font({
@@ -36,7 +36,6 @@ Item {
     implicitWidth: valueBarWidth + (showNob ? 5 : 0)
     implicitHeight: valueBarHeight
 
-    // battery body
     Item {
         id: batteryBody
         width: valueBarWidth
@@ -63,7 +62,6 @@ Item {
             }
         }
 
-        // first mask: clip fill into rounded body
         OpacityMask {
             id: roundingMask
             anchors.fill: parent
@@ -76,7 +74,6 @@ Item {
             visible: false
         }
 
-        // second mask: text cut-out overlay
         OpacityMask {
             anchors.fill: parent
             source: roundingMask
@@ -85,7 +82,6 @@ Item {
         }
     }
 
-    // nob
     Rectangle {
         id: batteryNob
         visible: showNob

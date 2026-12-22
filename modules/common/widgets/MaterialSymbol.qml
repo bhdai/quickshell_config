@@ -5,7 +5,7 @@ Text {
     id: root
     property real iconSize: 24
     property real fill: 0
-    property real truncatedFill: Math.round(fill * 100) / 100 // reduce memory consumption spikes from constant font remapping
+    property real truncatedFill: Math.round(fill * 100) / 100 // Limits memory spikes from constant font remapping
 
     renderType: Text.NativeRendering
     antialiasing: true

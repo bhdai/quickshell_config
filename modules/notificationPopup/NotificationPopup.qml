@@ -13,16 +13,15 @@ Rectangle {
     required property var notif
 
     width: 400
-    implicitHeight: mainLayout.implicitHeight + 10 // 5px padding on top/bottom
+    implicitHeight: mainLayout.implicitHeight + 10
     radius: 15
     color: Appearance.colors.colLayer0
     border.width: 1
     border.color: Appearance.m3colors.m3outlineVariant
 
-    // Helper: Determine if image value is a real image (not an icon name/file)
+    // Whether the image field holds a picture rather than an icon name or icon file.
     function isRealImage(imageValue: string): bool {
         if (!imageValue) return false;
-        // SVG files in icon directories are icons, not real images - should show in header
         if (imageValue.endsWith(".svg") && imageValue.includes("/icons/")) return false;
         if (imageValue.startsWith("image://qsimage/")) return true;
         if (imageValue.startsWith("file://")) return true;
@@ -30,16 +29,6 @@ Rectangle {
         if (imageValue.includes("/")) return true;
         return false;
     }
-
-    // // DEBUG: Log notification data on load
-    // Component.onCompleted: {
-    //     if (root.notif) {
-    //         console.log("DEBUG NotificationPopup - appName:", root.notif.appName,
-    //                     "| appIcon:", root.notif.appIcon,
-    //                     "| image:", root.notif.image,
-    //                     "| isRealImage:", root.isRealImage(root.notif.image ?? ""));
-    //     }
-    // }
 
     HoverHandler {
         id: hoverHandler
@@ -58,7 +47,6 @@ Rectangle {
     // A delegate destroyed under the pointer never reports the hover ending.
     Component.onDestruction: root.notif?.setPaused(false)
 
-    // pause timeout on hover
     MouseArea {
         anchors.fill: parent
 
@@ -73,7 +61,6 @@ Rectangle {
         anchors.margins: 5
         spacing: 0
 
-        // header Section
         RowLayout {
             Layout.fillWidth: true
             Layout.leftMargin: 4
@@ -85,35 +72,29 @@ Rectangle {
                 implicitWidth: 20
                 implicitHeight: 20
 
-                // Show app icon if available and loads successfully
                 IconImage {
                     id: appIconImage
                     anchors.fill: parent
                     source: {
                         if (!root.notif) return "";
-                        // Priority 1: appIcon from notification
                         if (root.notif.appIcon) {
                             let resolved = Quickshell.iconPath(root.notif.appIcon, true);
                             if (resolved) return resolved;
                         }
-                        // Priority 2: icon/svg in image field (not a real image like screenshot)
                         if (root.notif.image && !root.isRealImage(root.notif.image)) {
                             let imagePath = root.notif.image;
-                            // Handle SVG file paths directly
                             if (imagePath.endsWith(".svg") && imagePath.includes("/")) {
                                 if (imagePath.startsWith("/")) {
                                     return "file://" + imagePath;
                                 }
                                 return imagePath;
                             }
-                            // Try icon name resolution
                             let resolved = Quickshell.iconPath(imagePath, true);
                             if (resolved) return resolved;
                         }
-                        // Priority 3: use AppSearch.guessIcon for robust resolution
                         if (root.notif.appName) {
                             let guessed = AppSearch.guessIcon(root.notif.appName);
-                            // Reject generic fallback icons - we prefer our own fallback
+                            // Skip generic icons in favour of this popup's own fallback.
                             if (guessed && guessed !== "image-missing" && guessed !== "application-x-executable") {
                                 return Quickshell.iconPath(guessed, true);
                             }
@@ -124,7 +105,6 @@ Rectangle {
                     visible: status === Image.Ready
                 }
 
-                // Show fallback icon if app icon not provided or failed to load
                 CustomIcon {
                     id: fallbackIcon
                     anchors.fill: parent
@@ -146,7 +126,7 @@ Rectangle {
 
             Item {
                 Layout.fillWidth: true
-            } // spacer
+            }
 
             Text {
                 id: timeDisplay
@@ -175,7 +155,6 @@ Rectangle {
             }
         }
 
-        // separator
         Rectangle {
             Layout.fillWidth: true
             height: 1
@@ -183,7 +162,6 @@ Rectangle {
             opacity: 0.2
         }
 
-        // time out progress bar
         Rectangle {
             id: progressBar
             width: parent.width * (root.notif.timeLeft > 0 && root.notif.timeout > 0 ? notif.timeLeft / notif.timeout : 0)
@@ -200,7 +178,6 @@ Rectangle {
             }
         }
 
-        // content section
         RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: 8
@@ -226,40 +203,32 @@ Rectangle {
                             if (root.notif && root.notif.image) {
                                 let imagePath = root.notif.image;
 
-                                // Handle image://qsimage/ URLs (actual notification images from D-Bus)
                                 if (imagePath.startsWith("image://qsimage/")) {
                                     return imagePath;
                                 }
 
-                                // Handle image://icon/ prefix (some apps use this format)
+                                // Some apps wrap an icon name or a file path in this prefix.
                                 if (imagePath.startsWith("image://icon/")) {
                                     const stripped = imagePath.replace("image://icon/", "");
-                                    // Check if stripped value is an icon name (no path separator)
                                     if (!stripped.includes("/")) {
                                         return Quickshell.iconPath(stripped, "");
                                     }
-                                    // It's a file path, convert to file:// URL
                                     if (stripped.startsWith("~/"))
                                         return "file://" + stripped.replace("~", Quickshell.homePath);
                                     return "file://" + stripped;
                                 }
 
-                                // Detect if image is actually an icon name (no path separators or schemes)
-                                // Some apps (SafeEyes, fish) put icon names in the image field
+                                // Some apps (SafeEyes, fish) put icon names in the image field.
                                 if (!imagePath.includes("/") && !imagePath.includes("://")) {
-                                    // It's likely an icon name, resolve it via Quickshell.iconPath()
                                     return Quickshell.iconPath(imagePath, "");
                                 }
 
-                                // handle normal "~/" paths
                                 if (imagePath.startsWith("~/"))
                                     return "file://" + imagePath.replace("~", Quickshell.homePath);
 
-                                // handle already-valid file URLs
                                 if (imagePath.startsWith("file://"))
                                     return imagePath;
 
-                                // default case (could be a direct path)
                                 return imagePath;
                             }
                             return "";
@@ -272,14 +241,10 @@ Rectangle {
                         asynchronous: true
                         visible: source !== ""
 
-                        // Component.onCompleted: {
-                        //     console.log("Notification image source:", notificationImage.source);
-                        // }
                     }
                 }
             }
 
-            // right column: summary & body
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 3
@@ -306,7 +271,6 @@ Rectangle {
             }
         }
 
-        // actions
         RowLayout {
             id: actionsRow
             Layout.fillWidth: true
@@ -341,7 +305,6 @@ Rectangle {
             }
         }
 
-        // inline reply
         Loader {
             id: inlineReplyLoader
             Layout.fillWidth: true

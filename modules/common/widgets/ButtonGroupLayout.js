@@ -1,20 +1,15 @@
 .pragma library
 
 /**
- * Width allocation for a fixed-width row of equal-width buttons, where holding one button
- * grows it and only its two immediate visible neighbours give the space back.
+ * Allocates widths for a fixed-width row of equal buttons, where a held button grows by
+ * taking space from its immediate visible neighbours.
  *
- * `visibility` holds one flag per row slot; hidden slots are allocated 0 and are skipped
- * when looking for a pressed button's neighbours. `pressedIndex` indexes the same slots
- * (-1 when nothing is held). `pressGrowth` is what a button with a neighbour on either side
- * gains; one at the row's edge borrows from its single side only and so gains half that.
+ * `visibility` holds one flag per row slot; hidden slots get 0. `pressedIndex` indexes the
+ * same slots, or is -1. `pressGrowth` is what a button with two neighbours gains, already
+ * scaled by the press animation's progress; a button at the row's edge gains half.
  *
- * `pressGrowth` arrives already scaled by the press animation's progress, so this runs once
- * per frame and every frame has to hold the row together.
- *
- * The returned widths are whole pixels that, with the inter-button spacing, always sum back
- * to `totalWidth` — a press can never resize the row or nudge a button it did not touch. A
- * neighbour is never shrunk past half its resting width, which caps the growth granted.
+ * The widths are whole pixels that, with the spacing, always sum to `totalWidth`. A neighbour
+ * never shrinks past half its resting width, which caps the growth.
  */
 function allocateWidths(visibility, totalWidth, spacing, pressedIndex, pressGrowth) {
     const widths = visibility.map(() => 0);
@@ -39,9 +34,6 @@ function allocateWidths(visibility, totalWidth, spacing, pressedIndex, pressGrow
             neighbours.push(shown[position + 1]);
     }
     if (neighbours.length > 0) {
-        // Growth is per side. A button at the row's edge has only one side to borrow from,
-        // so it grows half as much rather than taking a double helping out of its single
-        // neighbour, which read as a shove.
         const shrink = Math.min(pressGrowth / 2, base / 2);
         for (const slot of neighbours)
             widths[slot] = base - shrink;
@@ -52,13 +44,8 @@ function allocateWidths(visibility, totalWidth, spacing, pressedIndex, pressGrow
 }
 
 /**
- * Round each button's left edge rather than its width.
- *
- * Rounding widths one by one lets the errors accumulate: positions in a row are a running
- * sum, so half a pixel gained on the pressed button and half on each neighbour drags every
- * button to their right off its resting position, and pushes the last one past the end of
- * the row. Rounding the running sum instead keeps a button's edge wherever the exact
- * arithmetic put it, which for anything outside the pressed trio is exactly where it was.
+ * Rounds each button's left edge rather than its width. Rounding widths one by one would
+ * accumulate errors and shift every button to the right of the pressed one.
  */
 function snapToPixels(widths, shown, totalWidth, spacing) {
     const snapped = widths.map(() => 0);

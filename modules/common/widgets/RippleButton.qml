@@ -5,9 +5,6 @@ import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Controls
 
-/**
- * A button with ripple effect similar to in Material Design.
- */
 Button {
     id: root
     property bool toggled
@@ -16,19 +13,19 @@ Button {
     property real buttonRadius: 4
     property real buttonRadiusPressed: buttonRadius
     property real buttonEffectiveRadius: root.down ? root.buttonRadiusPressed : root.buttonRadius
-    // Per-corner overrides for buttons that sit in a group (see CardGroup). Rectangle's own
-    // per-corner properties treat any assigned value as set — including a negative one, which
-    // squares the corner — so there is no sentinel to default these to but the shared radius.
+    // Per-corner overrides for buttons in a group (see CardGroup). They default to the shared
+    // radius because Rectangle has no "unset" value for these: even a negative one counts as set
+    // and squares the corner.
     property real topLeftRadius: root.buttonEffectiveRadius
     property real topRightRadius: root.buttonEffectiveRadius
     property real bottomLeftRadius: root.buttonEffectiveRadius
     property real bottomRightRadius: root.buttonEffectiveRadius
     property int rippleDuration: 1200
     property bool rippleEnabled: true
-    property var downAction // When left clicking (down)
-    property var releaseAction // When left clicking (release)
-    property var altAction // When right clicking
-    property var middleClickAction // When middle clicking
+    property var downAction // Left button press
+    property var releaseAction // Left button release
+    property var altAction // Right click
+    property var middleClickAction
 
     property color colBackground: Appearance.colors.colLayer2
     property color colBackgroundHover: Appearance.colors.colLayer2Hover
@@ -92,7 +89,7 @@ Button {
                 return;
             if (root.releaseAction)
                 root.releaseAction();
-            root.click(); // Because the MouseArea already consumed the event
+            root.click(); // The MouseArea consumed the event, so Button does not emit it.
             if (!root.rippleEnabled)
                 return;
             rippleFadeAnim.restart();

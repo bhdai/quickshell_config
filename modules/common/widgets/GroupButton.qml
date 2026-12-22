@@ -5,24 +5,21 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-/**
- * Material 3 button with expressive bounciness.
- * See https://m3.material.io/components/button-groups/overview
- */
+// Material 3 button that grows while pressed.
+// See https://m3.material.io/components/button-groups/overview
 Button {
     id: root
     property bool toggled
     property string buttonText
     property real buttonRadius: 8
     property real buttonRadiusPressed: 6
-    property var downAction // When left clicking (down)
-    property var releaseAction // When left clicking (release)
-    property var altAction // When right clicking
-    property var middleClickAction // When middle clicking
+    property var downAction // Left button press
+    property var releaseAction // Left button release
+    property var altAction // Right click
+    property var middleClickAction
     property bool bounce: true
-    // Where the last press landed, in button coordinates. A button whose content is split into
-    // several targets hit-tests this on click rather than layering a second MouseArea over the
-    // one below, which would take the press away from the bounce.
+    // In button coordinates. A button split into several targets hit-tests this on click, because
+    // a second MouseArea on top would take the press away from the bounce.
     property point pressPosition
     property real baseWidth: contentItem.implicitWidth + horizontalPadding * 2
     property real baseHeight: contentItem.implicitHeight + verticalPadding * 2
@@ -35,14 +32,12 @@ Button {
     property int clickIndex: parentGroup?.clickIndex ?? -1
     property int visibleChildCount: parentGroup?.visibleChildCount ?? 1
 
-    // Position-aware expansion: buttons at edges expand less
     property bool isAtSide: indexInParent === 0 || indexInParent === (visibleChildCount - 1)
     property real clickedWidth: baseWidth + (isAtSide ? 10 : 20)
     property real clickedHeight: baseHeight
 
-    // Width handed down by an enclosing ButtonGroup, which keeps the row width fixed and
-    // shrinks only the pressed button's neighbours. -1 outside such a group, where the
-    // button instead grows on its own and the surrounding layout absorbs it.
+    // Width allocated by an enclosing ButtonGroup, or -1 outside one, where the button grows on
+    // its own and the surrounding layout absorbs it.
     readonly property real groupWidth: parentGroup?.buttonWidths?.[indexInParent] ?? -1
     readonly property bool inButtonGroup: groupWidth >= 0
 
@@ -73,9 +68,8 @@ Button {
     }
 
     Behavior on implicitWidth {
-        // An enclosing ButtonGroup animates the whole row from one progress value and hands
-        // down a finished width each frame. Interpolating again here would fight it, and the
-        // independently rounded result would drift the row's right-hand side mid-press.
+        // ButtonGroup already animates the widths it hands down, and interpolating them again
+        // would make the row's right-hand side drift mid-press.
         enabled: !root.inButtonGroup
         NumberAnimation {
             duration: 200

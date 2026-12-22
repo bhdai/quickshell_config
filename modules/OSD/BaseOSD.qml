@@ -31,10 +31,6 @@ PanelWindow {
         bottom: true
     }
 
-    // margins {
-    //     bottom: 5
-    // }
-
     Timer {
         id: hideTimer
         interval: 2000
@@ -68,7 +64,6 @@ PanelWindow {
             radius: 21
             color: Appearance.colors.colLayer0
 
-            // Right-click to emit signal
             TapHandler {
                 acceptedButtons: Qt.RightButton
                 onTapped: baseOsd.rightClicked()
