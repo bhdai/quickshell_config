@@ -2,8 +2,7 @@ import qs.modules.common
 import QtQuick
 
 /**
- * The one status element under a detail panel's header: a static divider at rest, an
- * indeterminate scan bar while `scanning`. The panel gives it its width.
+ * A static divider that becomes an indeterminate progress bar while `scanning`.
  */
 Rectangle {
     id: root
@@ -31,7 +30,6 @@ Rectangle {
         radius: height / 2
         color: Appearance.colors.colPrimary
         visible: root.scanning
-        // Parked off the leading edge so a stopped scan leaves the divider bare.
         x: -width
 
         NumberAnimation on x {

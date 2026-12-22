@@ -8,7 +8,6 @@ Item {
     Layout.fillWidth: true
     implicitHeight: slider.implicitHeight
 
-    // public API for this component
     property alias icon: slider.insetIconSource
     property alias value: slider.value
     property alias from: slider.from
@@ -28,13 +27,10 @@ Item {
         dotColorHighlighted: Appearance.colors.colLayer3
         handleMargins: 6
 
-        // inset icon setup for M+ sizes
         insetIconColorActive: Appearance.m3colors.m3onPrimaryFixed
         insetIconColorInactive: Appearance.colors.colOnLayer0
         enableInsetIcon: true
 
-        // when the slider value change, emit the moved signal
-        // only fires when user drag it
         onValueChanged: {
             if (pressed) {
                 root.moved(value);

@@ -3,27 +3,22 @@ import qs.modules.common.widgets
 import QtQuick
 
 /**
- * A detail-panel list row split into two press targets: the body, which performs the row's
- * primary action, and a trailing gear, which opens its details. The vertical divider is the
- * seam between them.
+ * A list row with two press targets: the body and a trailing gear that opens details.
  *
- * Row content goes in the default slot and is parented into the body target; anchor it to
- * `parent`. The row's height is its own (`implicitHeight`) rather than the content's, so a
- * body item never binds its geometry back into the row that sizes it.
+ * Row content goes in the default slot; anchor it to `parent`. The row's height does not follow
+ * the content's, which would create a binding loop.
  */
 Item {
     id: root
 
     property bool trailingVisible: true
     property string trailingIcon: "applications-system-symbolic"
-    // The row is bare by default; a filled row (Wi-Fi's connected pill) paints one background
-    // behind both targets so the fill reads as a single shape rather than two buttons.
+    // Painted once behind both targets, so that a filled row reads as a single shape.
     property color colBackground: "transparent"
     property color colBackgroundHover: Appearance.colors.colLayer1Hover
     property color colDivider: Appearance.colors.colOutlineVariant
     property color colTrailing: Appearance.colors.colOnLayer1
-    // The gear's own button already leaves 12px around its icon, which reads as enough on a
-    // bare row. A filled row (Wi-Fi's pill) has a visible edge to clear, so it asks for more.
+    // Extra space after the gear, for a filled row whose edge is visible.
     property real trailingPadding: 0
     default property alias bodyData: bodySlot.data
 
@@ -58,8 +53,7 @@ Item {
         }
         padding: 0
         buttonRadius: Appearance.rounding.normal
-        // Rest is the row's own fill rather than transparent: a target that fades in from
-        // transparent crosses rgba(0,0,0,0) on its way, which flashes dark over a filled row.
+        // Not transparent: fading in from rgba(0,0,0,0) flashes dark over a filled row.
         colBackground: root.colBackground
         colBackgroundHover: root.colBackgroundHover
         colRipple: Appearance.colors.colPrimary
@@ -104,8 +98,6 @@ Item {
 
         onClicked: root.trailingClicked()
 
-        // The icon centres inside a slot the Control sizes, rather than anchoring itself
-        // against that same sizing — which is what pulled it off centre.
         contentItem: Item {
             CustomIcon {
                 anchors.centerIn: parent

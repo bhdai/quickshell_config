@@ -5,16 +5,13 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.services
 
-/**
- * Resources - Bar widget showing CPU, RAM, and Swap usage as circular progress indicators
- */
 Item {
     id: root
 
     implicitWidth: rowLayout.implicitWidth
     implicitHeight: 30
 
-    // Warning thresholds (percentage 0-100)
+    // In percent, whereas `percentage` below is a 0-1 fraction.
     property int cpuWarningThreshold: 90
     property int memoryWarningThreshold: 90
     property int swapWarningThreshold: 80
@@ -24,30 +21,26 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 6
 
-        // RAM
         ResourceCircle {
             iconName: "memory"
             percentage: ResourceUsage.memoryUsedPercentage
             warning: percentage * 100 >= root.memoryWarningThreshold
         }
 
-        // Swap (only show if swap exists)
         ResourceCircle {
             iconName: "swap_horiz"
             percentage: ResourceUsage.swapUsedPercentage
             warning: percentage * 100 >= root.swapWarningThreshold
-            visible: ResourceUsage.swapTotal > 1  // Hide if no swap configured
+            visible: ResourceUsage.swapTotal > 1
         }
 
-        // CPU
         ResourceCircle {
-            iconName: "speed"  // or "developer_board" or "memory_alt"
+            iconName: "speed"
             percentage: ResourceUsage.cpuUsage
             warning: percentage * 100 >= root.cpuWarningThreshold
         }
     }
 
-    // Resource circle component
     component ResourceCircle: Item {
         id: resourceItem
         required property string iconName

@@ -6,10 +6,6 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Bluetooth
 
-/**
- * One device in the Bluetooth panel's list. The body is the whole connection lifecycle —
- * pair, connect, disconnect — and the gear hands the device to the panel's detail subpage.
- */
 SplitTargetRow {
     id: root
 
@@ -21,12 +17,11 @@ SplitTargetRow {
         if (!root.device)
             return;
         if (!root.device.paired) {
-            // Some adapters come up non-pairable, and BlueZ then refuses the pair outright.
+            // Some adapters come up non-pairable, and BlueZ then refuses to pair.
             if (Bluetooth.defaultAdapter && !Bluetooth.defaultAdapter.pairable)
                 Bluetooth.defaultAdapter.pairable = true;
-            // Do NOT pre-trust: trusting an unpaired device makes BlueZ auto-connect it on
-            // sight, so a failed pair leaves it bouncing connect/disconnect. Trust + connect
-            // only once pairing actually succeeds (see the Connections below).
+            // Do NOT trust the device before it is paired: BlueZ auto-connects a trusted device on
+            // sight, so a failed pair would leave it connecting and disconnecting repeatedly.
             root.device.pair();
         } else if (root.device.connected) {
             root.device.disconnect();

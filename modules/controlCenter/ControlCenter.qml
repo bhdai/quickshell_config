@@ -8,18 +8,14 @@ Scope {
 
     property bool isOpen: false
     property int desiredPanelWidth: 430
-    // A ceiling, not a size. The content below is as tall as whichever panel is showing, and the
-    // surplus is empty: the window's input mask is cut from the card and the panel, so the rest
-    // of this height is click-through and invisible.
+    // A ceiling, not a size: the input mask is cut from the card and the panel, so the rest of the
+    // window is invisible and click-through.
     //
-    // The window itself must not be resized to follow the content. A layer surface is resized
-    // asynchronously, so a panel whose height comes off the window's gets laid out against the
-    // old height and then again, a frame or more later, against the new one, and that second
-    // pass is a visible snap whenever a panel was already on screen to watch it. Holding the
-    // surface still and moving only the items inside it is what lets the height animate.
+    // The window must not be resized to follow the content. A layer surface resizes
+    // asynchronously, so a panel would be laid out against the old height and then again against
+    // the new one, which shows as a snap.
     //
-    // The floor is the tallest thing that must not scroll: the card, plus the Wi-Fi list at five
-    // networks and the See-all row. Trimming much below 900 starts that list scrolling.
+    // Much below 900 the Wi-Fi list starts to scroll at its default five networks.
     property int desiredPanelHeight: 900
 
     Loader {

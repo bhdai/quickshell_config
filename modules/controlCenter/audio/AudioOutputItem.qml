@@ -5,10 +5,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.Pipewire
 
-/**
- * One output device in the audio panel's grouped list. Pressing it makes it the default sink.
- * `first` and `last` shape the corners, since the row cannot see its neighbours.
- */
+// `first` and `last` shape the corners, since the row cannot see its neighbours.
 RippleButton {
     id: root
 

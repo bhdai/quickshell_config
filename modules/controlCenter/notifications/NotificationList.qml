@@ -11,7 +11,6 @@ ListView {
 
     implicitHeight: Math.min(contentHeight, maxPanelHeight - headerAndMarginHeight)
 
-    // set explicit height to respect the allocated space from parent
     height: implicitHeight
 
     clip: true
@@ -39,7 +38,6 @@ ListView {
         }
     }
 
-    // ScrollBar for visual feedback - only visible when scrolling
     ScrollBar.vertical: ScrollBar {
         id: scrollBar
         policy: ScrollBar.AsNeeded
@@ -47,7 +45,7 @@ ListView {
         minimumSize: 0.1
         width: 2
         
-        background: Item {} // Remove the track/line indicator
+        background: Item {}
         
         contentItem: Rectangle {
             implicitWidth: 2

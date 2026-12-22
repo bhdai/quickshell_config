@@ -11,33 +11,27 @@ Item {
     implicitWidth: mainRow.implicitWidth
     implicitHeight: mainRow.implicitHeight
 
-    // Core window state
     readonly property var activeWin: Hyprland.activeToplevel
     readonly property var activeWs: Hyprland.focusedMonitor?.activeWorkspace
     readonly property bool isWinActiveOnWs: activeWin && activeWs && activeWin?.workspace === activeWs
 
-    // Workspace window list computation
     readonly property var workspaceToplevels: activeWs?.toplevels?.values || []
     readonly property var visibleWindows: {
-        // slice() creates new array instance for QML reactivity
         let windows = workspaceToplevels.slice();
 
-        // Ensure focused window is first if it exists in workspace
         if (isWinActiveOnWs && activeWin) {
             windows = windows.filter(w => w.address !== activeWin.address);
             windows.unshift(activeWin);
         }
 
-        return windows.slice(0, 5); // Take max 5
+        return windows.slice(0, 5);
     }
     readonly property int overflowCount: Math.max(0, workspaceToplevels.length - 5)
 
-    // Main RowLayout for multi-window pill display
     RowLayout {
         id: mainRow
         spacing: 6
 
-        // Handle empty workspace state - show "Desktop" text
         WrapperRectangle {
             visible: visibleWindows.length === 0
             color: Appearance.colors.colLayer1
@@ -53,7 +47,6 @@ Item {
             }
         }
 
-        // Window pill repeater - each window gets its own pill
         Repeater {
             model: ScriptModel {
                 values: root.visibleWindows
@@ -70,7 +63,6 @@ Item {
                 property bool isFocused: window.address === activeWin?.address
 
                 onClicked: {
-                    // Validate address before focusing
                     if (window.address && window.address.length > 0) {
                         Hyprland.dispatch(`hl.dsp.focus({ window = "address:0x${window.address}" })`);
                     }
@@ -91,7 +83,6 @@ Item {
                         }
                     }
 
-                    // Smooth width transition when title appears/disappears
                     Behavior on implicitWidth {
                         NumberAnimation {
                             duration: 200
@@ -107,7 +98,6 @@ Item {
                             source: windowPillArea.entry?.icon ? Quickshell.iconPath(windowPillArea.entry.icon, true) : ""
                             Layout.alignment: Qt.AlignVCenter
 
-                            // Fallback icon when no desktop entry icon
                             Text {
                                 anchors.centerIn: parent
                                 visible: !windowPillArea.entry?.icon
@@ -117,7 +107,6 @@ Item {
                             }
                         }
 
-                        // Title only shown for focused window
                         Text {
                             visible: windowPillArea.isFocused
                             textFormat: Text.PlainText
@@ -125,16 +114,12 @@ Item {
                             color: Appearance.colors.colOnLayer0
                             font.pixelSize: 12
                             elide: Text.ElideRight
-                            // Dynamic width: 300px base, -30px per window, min 150px
                             Layout.maximumWidth: Math.max(150, 300 - (visibleWindows.length * 30))
                             Layout.alignment: Qt.AlignVCenter
                         }
                     }
                 }
 
-                // The pill elides the title it shows, so the tooltip's whole job is the full
-                // one. Plain rather than rich: a title is a label, not the longer explanatory
-                // text M3 reserves the rich variant for.
                 Tooltip {
                     target: windowPillArea
                     side: Tooltip.Side.Below
@@ -143,7 +128,6 @@ Item {
             }
         }
 
-        // Overflow indicator with tooltip
         MouseArea {
             id: overflowArea
             visible: overflowCount > 0

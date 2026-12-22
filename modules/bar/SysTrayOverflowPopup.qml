@@ -7,19 +7,14 @@ import qs.modules.bar
 import qs.modules.common
 import qs.services
 
-/**
- * SysTrayOverflowPopup - Popup displaying unpinned system tray items in a grid
- */
 Scope {
     id: root
 
     property bool isOpen: false
     required property Item anchorItem
 
-    // Expose the popup window for focus grab
     readonly property var popupWindow: popupLoader.active ? popupLoader.item : null
 
-    // Forward menu signals from children
     signal menuOpened()
     signal menuClosed()
 
@@ -34,7 +29,6 @@ Scope {
             exclusiveZone: 0
             color: "transparent"
 
-            // Calculate grid dimensions
             readonly property int itemCount: TrayService.unpinnedItems.length
             readonly property int itemSize: 36
             readonly property int gridSpacing: 8
@@ -53,7 +47,6 @@ Scope {
                 right: true
             }
 
-            // Position popup below the bar, aligned with anchor
             margins {
                 top: 0
                 right: {
@@ -69,7 +62,6 @@ Scope {
                 }
             }
 
-            // Background container
             Rectangle {
                 id: popupBg
                 anchors.fill: parent
@@ -92,11 +84,8 @@ Scope {
                         delegate: SysTrayItem {
                             visible: !TrayService.isPinned(modelData.id)
 
-                            // The panel's implicit size above is computed from itemSize, so
-                            // the cells must actually be that size. Left at SysTrayItem's own
-                            // 30 the grid ran narrower than the window it was measured for,
-                            // and GridLayout parks a non-filling item at one edge of its
-                            // cell — the whole slack landed on the right.
+                            // The panel's implicit size is computed from itemSize, so the cells must be that
+                            // size rather than SysTrayItem's own.
                             Layout.preferredWidth: popupPanel.itemSize
                             Layout.preferredHeight: popupPanel.itemSize
 

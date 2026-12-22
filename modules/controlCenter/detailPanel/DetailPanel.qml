@@ -4,15 +4,12 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * The chrome both control-center detail panels wear: centered title and subtitle, a short
- * centered indicator, an adapter switch row, and a Done footer. The panel's own list goes in
- * the default slot, which is an Item — anchor its content to `parent`.
+ * The frame shared by the control center's detail panels. The panel's own content goes in the
+ * default slot, which is an Item: anchor to `parent`.
  *
- * This paints no ground of its own. The owning panel does, once, for both this and the subpage
- * that slides over it: two translucent surfaces stacked show the list through the subpage.
- *
- * The switch is two-way through the owner: `switchChecked` reads the adapter and
- * `switchToggled()` asks the owner to flip it, so nothing here caches adapter state.
+ * The owning panel paints the background, because it is translucent and has to be shared with
+ * any subpage. The owner also holds the switch state: `switchToggled()` asks it to change what
+ * `switchChecked` reads.
  */
 Item {
     id: root
@@ -24,9 +21,7 @@ Item {
     property bool switchChecked: false
 
     default property alias content: contentArea.data
-    // The panel's own footer action, left of Done — Bluetooth pairs a new device here, Wi-Fi
-    // will open the native editor. A Component rather than a slot Item, so the footer row can
-    // size it without reading its children's geometry back into the layout.
+    // The panel's own footer action, left of Done.
     property Component footerLeading: null
 
     signal switchToggled
@@ -100,8 +95,6 @@ Item {
                 colBackgroundHover: Appearance.colors.colPrimaryHover
                 colRipple: Appearance.colors.colPrimaryActive
 
-                // The Control sizes contentItem to the whole button, so the label centres
-                // itself inside that box rather than being centred as a box of its own.
                 contentItem: Text {
                     text: "Done"
                     horizontalAlignment: Text.AlignHCenter

@@ -10,8 +10,7 @@ MouseArea {
     property bool borderless: true
 
     implicitWidth: batteryBody.implicitWidth
-    // Taller than the body it wraps: this is the hover target, and the tooltip is easier to
-    // reach with a little slack above and below the bar graphic.
+    // Taller than the battery graphic, to make the hover target easier to reach.
     implicitHeight: 18
 
     hoverEnabled: true

@@ -4,9 +4,8 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A detail subpage's primary action: a round icon button with its label beneath. Reserved for
- * actions that take effect immediately — anything that opens another surface belongs in the
- * page's header instead, where it does not read as one of these.
+ * A round icon button with its label beneath, for actions that take effect immediately. An
+ * action that opens another window belongs in the page's header instead.
  */
 ColumnLayout {
     id: root

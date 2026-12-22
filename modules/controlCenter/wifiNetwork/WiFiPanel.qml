@@ -10,23 +10,18 @@ Item {
 
     signal closePanel
 
-    // How much of the scan the list shows before the See-all chevron; the strongest networks
-    // are all a user normally wants, and the tail of far-away access points is long.
     readonly property int collapsedCount: 5
     readonly property var sortedNetworks: Network.sortWifiNetworks(Network.wifiNetworks)
     property bool showAll: false
-    // The network whose subpage is showing. Held while the subpage slides back out so its
-    // content does not blank mid-animation; the scan dropping the access point nulls it.
+    // Kept while the subpage slides back out, so that its content does not blank mid-animation.
+    // Becomes null, which closes the subpage, when the access point leaves the scan.
     property WifiAccessPoint detailNetwork: null
     property bool detailOpen: false
-    // Everything the control center has left under its card.
     property real maxPanelHeight: 720
 
-    // Fixed, and deliberately not sized to the list: a scan is live, so a panel that measured
-    // its own content would change height whenever an access point came or went, and opening
-    // one network's subpage would resize the panel around it. The list scrolls instead.
+    // Not sized to the list: scanning is live, so the panel would change height whenever an access
+    // point appeared or went away.
     implicitHeight: root.maxPanelHeight
-    // The subpage slides in from beyond the right edge.
     clip: true
 
     onDetailNetworkChanged: {
@@ -34,8 +29,7 @@ Item {
             detailOpen = false;
     }
 
-    // The subpage describes a live connection and has nothing to say once it ends — whether the
-    // user ended it from the page or walked out of range.
+    // The subpage describes a live connection, which can also end by going out of range.
     Connections {
         target: root.detailNetwork
 
@@ -45,8 +39,8 @@ Item {
         }
     }
 
-    // One ground for both pages, rather than one each. Both are translucent, so an overlay
-    // would composite the two: the list stayed legible through everything on the subpage.
+    // One background for both pages. The colour is translucent, so if each page had its own, the
+    // list would show through the subpage.
     Rectangle {
         anchors.fill: parent
         color: Appearance.colors.colLayer0
@@ -58,8 +52,8 @@ Item {
     DetailPanel {
         id: panel
 
-        // The two pages travel together, so no pixel is ever covered by both. Sliding the
-        // subpage over a stationary panel would work only while the surfaces were opaque.
+        // The two pages move together and never overlap, because neither has a background of its
+        // own to hide the other.
         width: root.width
         height: root.height
         x: root.detailOpen ? -root.width : 0
@@ -109,8 +103,8 @@ Item {
                 required property WifiAccessPoint modelData
 
                 network: modelData
-                // Not anchors to `parent`: a vertical ListView's contentItem carries no width of
-                // its own, so an anchored row collapses to nothing.
+                // Not anchors to `parent`: a vertical ListView's contentItem has no width of its own,
+                // so an anchored row collapses to nothing.
                 width: networkList.width
 
                 onOpenDetails: {

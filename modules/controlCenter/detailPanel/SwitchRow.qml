@@ -3,11 +3,8 @@ import qs.modules.common.widgets
 import QtQuick
 
 /**
- * A detail panel's adapter row: label on the left, switch on the right, no leading icon.
- * `checked` is read from the adapter and `toggled()` asks the panel to flip it — the row
- * itself owns no state, so it stays truthful when the adapter changes elsewhere.
- *
- * Pressing anywhere on the row is the same as pressing the switch.
+ * A label with a switch, where pressing anywhere on the row presses the switch. It holds no
+ * state: `toggled()` asks the owner to change what `checked` reads.
  */
 Item {
     id: root
@@ -16,7 +13,7 @@ Item {
     property bool checked: false
     property color colBackground: Appearance.colors.colLayer1
 
-    // Forwarded so a CardGroup can shape the row's card from the outside.
+    // Set by CardGroup.
     property alias topLeftRadius: body.topLeftRadius
     property alias topRightRadius: body.topRightRadius
     property alias bottomLeftRadius: body.bottomLeftRadius
@@ -43,8 +40,6 @@ Item {
                 anchors {
                     left: parent.left
                     leftMargin: 16
-                    // The switch sits outside this content item, so the gap to it is a
-                    // margin rather than an anchor against it.
                     right: parent.right
                     rightMargin: 16 + switchControl.width + 12
                     verticalCenter: parent.verticalCenter
@@ -57,9 +52,8 @@ Item {
         }
     }
 
-    // Sits outside the row's button, and after it, so the handle's drag reliably takes the
-    // press. Inside the button's content item its stacking against the button's own mouse
-    // area would decide that, and a swallowed press means no drag at all.
+    // Outside the row's button and after it, so that dragging the handle works. Inside the
+    // button's content item, the button's own mouse area could take the press.
     StyledSwitch {
         id: switchControl
 

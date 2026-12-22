@@ -5,14 +5,6 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
-/**
- * The battery indicator's hover readout: what the battery is doing and for how long.
- *
- * Rendered as a rich tooltip's content rather than as its own popup. Every row is a label and
- * a value behind its own icon, which M3's subhead-plus-supporting-text anatomy cannot express,
- * and rows come and go with what UPower actually knows — there is no time estimate at a
- * standstill and no health figure on a battery that never reported one.
- */
 ColumnLayout {
     id: root
 
@@ -38,7 +30,7 @@ ColumnLayout {
             const timeValue = Battery.isCharging ? Battery.timeToFull : Battery.timeToEmpty;
             if (timeValue <= 0)
                 return false;
-            // A rate this low makes the remaining-time estimate meaningless rather than long.
+            // A rate this low makes the remaining-time estimate meaningless.
             if (Battery.energyRate <= 0.01)
                 return false;
             return true;
@@ -70,9 +62,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
-        // A standstill used to hide this row, which left the charge-threshold case — plugged in,
-        // 0W, held below full — explaining itself with nothing at all. Only an unplugged
-        // standstill is genuinely unreportable now.
+        // Plugged in at 0 W is still shown: it means the charge limit is holding the battery.
         visible: Battery.isPluggedIn || Battery.chargeState === UPowerDeviceState.FullyCharged || Battery.energyRate !== 0
 
         MaterialSymbol {
@@ -88,8 +78,7 @@ ColumnLayout {
                     return "Fully charged";
                 if (Battery.isCharging)
                     return "Charging: " + Battery.energyRate.toFixed(2) + "W";
-                // Naming the cause rather than the symptom: bare "not charging" beside a full-
-                // looking battery reads as a fault, and this state is the configured one.
+                // A bare "not charging" beside a full-looking battery would read as a fault.
                 if (Battery.isPluggedIn)
                     return "Plugged in — charge limit reached";
                 return "Discharging: " + Battery.energyRate.toFixed(2) + "W";
@@ -128,8 +117,6 @@ ColumnLayout {
         }
     }
 
-    // Uptime moved here when the dashboard dropped the duplicated clock: it belongs with the
-    // other facts about how long this machine has been running rather than beside a calendar.
     RowLayout {
         Layout.fillWidth: true
         spacing: 8

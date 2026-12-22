@@ -3,7 +3,6 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
-// Power button component - opens session screen on click
 MouseArea {
     id: root
 

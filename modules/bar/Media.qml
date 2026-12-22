@@ -29,7 +29,6 @@ MouseArea {
             return;
         }
 
-        // if not player is playing fall back to the first player in the list
         root.activePlayer = Mpris.players.values[0] || null;
     }
 
@@ -43,10 +42,8 @@ MouseArea {
         return cleaned.trim() || title;
     }
 
-    // run once when the component is first created
     Component.onCompleted: updateActivePlayer()
 
-    // run whenever the list of players changes
     Connections {
         target: Mpris.players
         function onObjectInsertedPost() {
@@ -57,7 +54,6 @@ MouseArea {
         }
     }
 
-    // create a listener for each player to react to its state changes
     Instantiator {
         model: Mpris.players
 
@@ -72,7 +68,7 @@ MouseArea {
         }
     }
 
-    // Timer to update position while playing (Task 2)
+    // MPRIS does not notify as the position advances, so bindings on it have to be re-evaluated.
     Timer {
         running: root.activePlayer?.playbackState === MprisPlaybackState.Playing
         interval: 1000
@@ -102,7 +98,6 @@ MouseArea {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 5
 
-            // Circular progress with play/pause (Task 3-5)
             MouseArea {
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: circularProgress.implicitSize
@@ -122,7 +117,7 @@ MouseArea {
                     lineWidth: 2
                     value: root.activePlayer ? (root.activePlayer.position / root.activePlayer.length) : 0
                     colPrimary: mediaControls.isOpen ? Appearance.m3colors.m3onPrimaryFixed : Appearance.colors.colOnLayer0
-                    enableAnimation: false  // Disable animation for smooth 1-second updates
+                    enableAnimation: false
 
                     Item {
                         anchors.centerIn: parent
@@ -147,7 +142,6 @@ MouseArea {
                 }
             }
 
-            // track title
             Text {
                 id: titleText
                 textFormat: Text.PlainText
@@ -169,7 +163,6 @@ MouseArea {
                 }
             }
 
-            // separator
             Rectangle {
                 width: 1
                 implicitHeight: parent.height * 0.6
@@ -186,7 +179,6 @@ MouseArea {
                 }
             }
 
-            // track artist
             Text {
                 id: artistText
                 textFormat: Text.PlainText
@@ -219,7 +211,6 @@ MouseArea {
         text: root.activePlayer ? (root.activePlayer.trackArtist || "Unknown Artist") : ""
     }
 
-    // media controls popup
     MediaControls {
         id: mediaControls
         anchorItem: root

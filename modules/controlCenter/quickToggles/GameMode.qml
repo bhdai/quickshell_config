@@ -30,7 +30,6 @@ QuickToggleButton {
         }
     }
 
-    // Bind to the singleton's state - this keeps all instances in sync!
     toggled: GamingModeService.isActive
 
     onClicked: GamingModeService.toggle()

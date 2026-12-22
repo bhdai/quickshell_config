@@ -42,9 +42,8 @@ MouseArea {
     Tooltip {
         target: root
         side: Tooltip.Side.Below
-        // Tray items expose a title and sometimes a one-line status string. Both go in the
-        // plain chip, wrapped: a rich card for the items that happen to have a description
-        // would give one strip of icons two different tooltips.
+        // Always the plain variant: a rich card only for the items that have a description would
+        // give one strip of icons two different tooltips.
         text: {
             const title = root.modelData.tooltipTitle || root.modelData.title || root.modelData.id;
             const description = root.modelData.tooltipDescription;
