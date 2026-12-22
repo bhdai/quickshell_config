@@ -1,16 +1,12 @@
 #!/usr/bin/env bash
 #
-# dev-nested.sh — Run the dev clone inside a nested Hyprland.
+# Runs the dev clone inside a nested Hyprland.
 #
 # ext-session-lock-v1 binds a session lock to the compositor that granted it, so a
-# WlSessionLock raised in here covers this nested instance's own window and cannot
-# reach the desktop. That is what makes lock-screen work safe to iterate on: a wedged
-# nested compositor is killed, not recovered from a TTY.
+# WlSessionLock raised in here covers only the nested window and never the desktop.
 #
-# Kill it with Ctrl-C here, or `pkill -f qs-dev-nested` from anywhere. Closing the
-# nested window does *not* work: Hyprland's Wayland backend never acts on the
-# xdg_toplevel close request its own window receives, locked or not. Neither escape
-# needs the nested compositor to be responsive, which is the point.
+# Stop it with Ctrl-C here, or `pkill -f qs-dev-nested` from anywhere. Closing the
+# nested window does not work: Hyprland's Wayland backend ignores the close request.
 #
 #   ./scripts/dev-nested.sh              # run the dev clone this script lives in
 #   ./scripts/dev-nested.sh <path>       # run some other config directory
@@ -29,8 +25,7 @@ NESTED_STATE="$WORK/state"
 mkdir -p "$NESTED_STATE"
 
 # disable_autoreload keeps Hyprland's own config watcher from adding a second reload
-# path on top of Quickshell's, which matters when what you are testing *is* reload
-# behaviour. The rest is only to keep the nested instance cheap and quiet.
+# path on top of Quickshell's, which matters when testing reload behaviour.
 cat > "$WORK/hypr.conf" <<'EOF'
 monitor=,1280x800@60,0x0,1
 misc {
@@ -49,17 +44,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# HYPRLAND_INSTANCE_SIGNATURE is unset so the nested compositor mints its own instead
-# of inheriting the host's, which is what makes the two instances addressable apart.
+# HYPRLAND_INSTANCE_SIGNATURE is unset so that the nested compositor creates its own
+# instead of inheriting the host's.
 env -u HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY="$HOST_DISPLAY" \
     Hyprland -c "$WORK/hypr.conf" > "$WORK/compositor.log" 2>&1 &
 HYPR_PID=$!
 
-# The nested compositor mints both its wayland-N socket name and its instance
-# signature at startup, so neither can be passed in — both have to be read back out
-# of `hyprctl instances`, which lists every instance regardless of the signature in
-# the environment. Matching on the pid we just forked is what makes this unambiguous
-# when more than one nested compositor is up.
+# The nested compositor picks its socket name and instance signature at startup, so both
+# are read back from `hyprctl instances`. Matching on the pid keeps this unambiguous
+# when more than one nested compositor is running.
 NESTED=
 NESTED_SIG=
 for _ in $(seq 1 40); do
@@ -83,9 +76,8 @@ echo "nested compositor on $NESTED (host $HOST_DISPLAY)"
 echo "running $CONFIG — edits hot-reload as usual"
 echo "Ctrl-C to stop, or \`pkill -f qs-dev-nested\` — the nested window ignores close"
 
-# HYPRLAND_INSTANCE_SIGNATURE has to be overridden here too, not just unset for the
-# compositor: qs would otherwise inherit the *host's* signature, and every
-# Quickshell.Hyprland query and dispatch from inside the nested shell would land on
-# the real desktop instead of the one it is running in.
+# HYPRLAND_INSTANCE_SIGNATURE has to be set here too: qs would otherwise inherit the
+# host's, and every Quickshell.Hyprland query and dispatch from the nested shell would
+# land on the real desktop.
 env WAYLAND_DISPLAY="$NESTED" HYPRLAND_INSTANCE_SIGNATURE="$NESTED_SIG" \
     XDG_STATE_HOME="$NESTED_STATE" qs -p "$CONFIG"

@@ -6,11 +6,9 @@ import Quickshell.Services.UPower
 Singleton {
     id: service
 
-    // Expose the current profile from the built-in singleton
     readonly property int profile: PowerProfiles.profile
     readonly property bool hasPerformanceProfile: PowerProfiles.hasPerformanceProfile
 
-    // Cycle through available power profiles
     function cycleProfile(): void {
         switch (PowerProfiles.profile) {
         case PowerProfile.PowerSaver:
@@ -29,7 +27,6 @@ Singleton {
         }
     }
 
-    // Set a specific profile
     function setProfile(profileName: string): bool {
         switch (profileName.toLowerCase()) {
         case "powersaver":
@@ -51,7 +48,6 @@ Singleton {
         }
     }
 
-    // Get the current profile as a string
     function getProfile(): string {
         switch (PowerProfiles.profile) {
         case PowerProfile.PowerSaver:
@@ -65,7 +61,6 @@ Singleton {
         }
     }
 
-    // IPC Handler for external access
     IpcHandler {
         target: "powerProfile"
 

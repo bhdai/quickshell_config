@@ -6,9 +6,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-/**
- * Emojis - Emoji picker service loading from bundled emoji data
- */
 Singleton {
     id: root
 
@@ -19,14 +16,9 @@ Singleton {
         entry: a
     }))
 
-    /**
-     * Fuzzy search emojis
-     * @param {string} search - The search query
-     * @returns {list<string>} Matching emoji entries
-     */
     function fuzzyQuery(search) {
         if (search.trim() === "") {
-            return list.slice(0, 50); // Return first 50 emojis when empty
+            return list.slice(0, 50);
         }
 
         return Fuzzy.go(search, preparedEntries, {
@@ -35,9 +27,6 @@ Singleton {
         }).map(r => r.obj.entry);
     }
 
-    /**
-     * Load emojis from the data file
-     */
     function load() {
         emojiFileView.reload();
     }
@@ -59,7 +48,6 @@ Singleton {
         }
     }
 
-    // Initialize on load
     Component.onCompleted: {
         load();
     }

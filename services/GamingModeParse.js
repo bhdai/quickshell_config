@@ -1,8 +1,7 @@
 .pragma library
 
-/**
- * Returns gaming-mode state from Hyprland's blur option, or null for invalid output.
- */
+// Gaming mode turns blur off, so blur being off is what identifies it. Returns null for output
+// that cannot be parsed.
 function activeFromBlurOption(text) {
     let option;
     try {

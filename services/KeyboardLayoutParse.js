@@ -1,19 +1,12 @@
 .pragma library
 
 /**
- * The xkb code of the layout currently in effect on the keyboard Hyprland routes input to,
- * read from `hyprctl devices -j`. Returns "" for anything unusable, so a caller renders
- * nothing rather than a guess — this runs on the lock screen, where a thrown exception
- * would land in a surface the user cannot dismiss.
+ * The xkb code of the layout in effect, read from `hyprctl devices -j`. Returns "" for anything
+ * unusable and never throws, because the lock screen shows the result.
  *
- * Two fields are needed, not one. `layout` is the *configured* list ("us,de") and is
- * identical on every keyboard the compositor knows about, including the power button and
- * the video bus, so `main` picks the one actually receiving keystrokes and
- * `active_layout_index` picks the entry of the list in effect on it.
- *
- * The event stream's layout name is deliberately not a source here: it carries the long
- * xkb description ("English (US)") rather than the code, so a layout that was switched into
- * would otherwise read differently from one that was seeded.
+ * `layout` is the configured list ("us,de") and is the same on every keyboard, including devices
+ * such as the power button. `main` marks the keyboard receiving input, and its
+ * `active_layout_index` picks the entry in effect.
  */
 function activeLayout(devicesJson) {
     let devices;

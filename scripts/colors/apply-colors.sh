@@ -1,26 +1,11 @@
 #!/usr/bin/env bash
 #
-# apply-colors.sh — Generate a Material 3 color palette from a wallpaper image.
+# apply-colors.sh <wallpaper-image-path>
 #
-# Usage:
-#   apply-colors.sh <wallpaper-image-path>
-#
-# Arguments:
-#   wallpaper-image-path    Path to a wallpaper image file (jpg, png, etc.)
-#
-# Exit codes:
-#   0    Success — colors.json written
-#   1    Error — missing argument, matugen not found, or generation failed
-#
-# The generated palette is written to:
-#   $XDG_STATE_HOME/quickshell/user/generated/colors.json
-# (Typically ~/.local/state/quickshell/user/generated/colors.json)
+# Generates a Material 3 palette from the image and writes it to
+# $XDG_STATE_HOME/quickshell/user/generated/colors.json.
 
 set -euo pipefail
-
-# ==============================================================================
-# Constants
-# ==============================================================================
 
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}"
 USER_STATE_DIR="$STATE_DIR/quickshell/user"
@@ -30,10 +15,6 @@ MATUGEN_TEMPLATE_DIR="$MATUGEN_CONFIG_DIR/templates"
 MATUGEN_TEMPLATE_FILE="$MATUGEN_TEMPLATE_DIR/colors.json"
 OUTPUT_DIR="$USER_STATE_DIR/generated"
 OUTPUT_FILE="$OUTPUT_DIR/colors.json"
-
-# ==============================================================================
-# Argument validation
-# ==============================================================================
 
 if [[ $# -eq 0 ]]; then
     echo "Error: no wallpaper image path provided." >&2
@@ -49,10 +30,6 @@ if [[ ! -f "$WALLPAPER" ]]; then
     exit 1
 fi
 
-# ==============================================================================
-# Dependency check
-# ==============================================================================
-
 if ! command -v matugen > /dev/null 2>&1; then
     echo "Error: matugen is not installed or not in PATH." >&2
     echo "" >&2
@@ -62,15 +39,6 @@ if ! command -v matugen > /dev/null 2>&1; then
     echo "  or see: https://github.com/InioX/matugen" >&2
     exit 1
 fi
-
-# ==============================================================================
-# Matugen template content
-# ==============================================================================
-#
-# This is the mustache template that matugen uses to produce colors.json.
-# It maps every Material 3 color slot to {{colors.<name>.default.hex}}.
-# The content is identical to the reference at:
-#   docs/popular_projects/dots-hyprland/dots/.config/matugen/templates/colors.json
 
 TEMPLATE_CONTENT='{
   "background": "{{colors.background.default.hex}}",
@@ -134,21 +102,11 @@ printf '%s\n' \
     "input_path = '$MATUGEN_TEMPLATE_FILE'" \
     "output_path = '$OUTPUT_FILE'" > "$MATUGEN_CONFIG_FILE"
 
-# ==============================================================================
-# Run matugen to generate the palette
-# ==============================================================================
-
 echo "Generating Material 3 palette from: $WALLPAPER"
 matugen image "$WALLPAPER" --mode dark --source-color-index 0 \
     --config "$MATUGEN_CONFIG_FILE"
 
-# ==============================================================================
-# Verify output was written
-# ==============================================================================
-#
-# matugen does not always exit non-zero on template errors, so we explicitly
-# check that the output file exists and is non-empty.
-
+# matugen does not always exit non-zero on template errors.
 if [[ ! -s "$OUTPUT_FILE" ]]; then
     echo "Error: matugen ran but '$OUTPUT_FILE' was not written or is empty." >&2
     echo "Check your matugen config at $MATUGEN_CONFIG_FILE" >&2

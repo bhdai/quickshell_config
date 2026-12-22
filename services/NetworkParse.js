@@ -26,7 +26,7 @@ function pickNetworkSymbol({ ethernet, wifiEnabled, wifiStatus, strength }) {
     return "network-wireless-disabled-symbolic";
 }
 
-// Returns a new array; the caller's list (a live QML model in the panel) is never reordered.
+// Returns a new array: the caller's list is a live QML model and must not be reordered.
 function sortWifiNetworks(list) {
     return [...list].sort((a, b) => {
         if (a.active && !b.active)
@@ -37,16 +37,13 @@ function sortWifiNetworks(list) {
     });
 }
 
-// The tail beyond `limit` is what the panel's See-all chevron reveals. Returns a new array;
-// the caller's list (a live QML model in the panel) is never sliced in place.
+// Returns a new array even when expanded, because the caller's list is a live QML model.
 function visibleWifiNetworks(list, limit, expanded) {
     return expanded ? [...list] : list.slice(0, limit);
 }
 
-// Finds the saved connection profile for an SSID in `nmcli -g UUID,NAME,TYPE connection show`
-// output, so the panel's gear can hand nm-connection-editor one specific network. Returns ""
-// when the network has never been saved. Only wireless profiles match: a wired profile can
-// carry the same name, and editing it would be the wrong network entirely.
+// `text` is the output of `nmcli -g UUID,NAME,TYPE connection show`. Returns "" when the network
+// has never been saved. Only wireless profiles match, because a wired one can share the name.
 function findWifiConnectionUuid(text, ssid) {
     if (!ssid)
         return "";
@@ -65,8 +62,7 @@ function findWifiConnectionUuid(text, ssid) {
     return "";
 }
 
-// The same thresholds `pickNetworkSymbol` uses, read out for the detail subpage's
-// "Signal strength" row, so the words always agree with the icon above them.
+// Uses the same thresholds as `pickNetworkSymbol`, so the words agree with the icon.
 function signalLabel(strength) {
     if (strength > 66)
         return "Excellent";
@@ -77,9 +73,7 @@ function signalLabel(strength) {
     return "None";
 }
 
-// `mhz` is the channel centre nmcli reports (2437, 5805, …), reduced to the band a person
-// recognises. The cuts are the band edges: 2.4 GHz ends at 2500, and 5 GHz ends where the
-// 6 GHz band begins at 5925.
+// `mhz` is the channel's centre frequency. The 6 GHz band begins at 5925.
 function frequencyLabel(mhz) {
     if (!mhz)
         return "";
@@ -90,14 +84,12 @@ function frequencyLabel(mhz) {
     return "6 GHz";
 }
 
-// nmcli leaves SECURITY empty for an open network, which reads as a missing value rather
-// than as the fact it is.
+// nmcli leaves SECURITY empty for an open network.
 function securityLabel(security) {
     return security ? security : "None";
 }
 
-// NetworkManager's `connection.metered` is three-valued, and its default `unknown` means
-// "let NetworkManager decide" rather than "unset".
+// NetworkManager's default, `unknown`, means that it decides for itself.
 function meteredLabel(metered) {
     if (metered === "yes")
         return "Metered";
@@ -106,9 +98,7 @@ function meteredLabel(metered) {
     return "Detect automatically";
 }
 
-// The line under the SSID on the detail subpage. Auto-connect is called out only when it is
-// off: a network that reconnects by itself is the unremarkable case. Returns "" before the
-// details query has answered, so the page shows no line rather than flashing a wrong one.
+// Returns "" until the details query has answered, so the page does not flash a wrong status.
 function connectionStatusLine({ state, autoconnect }) {
     if (!state)
         return "";
@@ -132,12 +122,10 @@ function cidrToNetmask(prefix) {
  *   nmcli -t -f connection.autoconnect,connection.metered,GENERAL.DEVICES,GENERAL.STATE,\
  *               IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS con show uuid <uuid>
  *   nmcli -t -f GENERAL.DEVICE,GENERAL.HWADDR dev show
- * into the object the Wi-Fi detail subpage reads. The MAC comes from the second command
- * because it is a property of the interface, not of the connection profile.
  *
- * This is not the escaped-colon format `parseWifiNetworks` handles. In nmcli's one-field-per-line
- * output the first colon is the separator and colons inside the value are left alone, so IPv6
- * addresses and MACs arrive verbatim and must be split on the first colon only.
+ * Unlike the escaped-colon format `parseWifiNetworks` handles, nmcli's one-field-per-line output
+ * leaves colons inside values unescaped, so IPv6 addresses and MACs arrive verbatim and each line
+ * must be split on its first colon only.
  */
 function parseConnectionDetails(text) {
     const fields = new Map();

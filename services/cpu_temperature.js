@@ -1,7 +1,7 @@
 .pragma library
 
-// Parses the tab-separated channel selected by the resolver. An absent critical value
-// does not invalidate an otherwise usable sensor.
+// `stdout` is chip, label, input path and critical value, separated by tabs. A missing critical
+// value does not invalidate the sensor.
 function parseSensorLine(stdout) {
     const fields = String(stdout ?? "").replace(/\r?\n$/, "").split("\t");
     if (fields.length !== 4 || !fields[0] || !fields[2])
@@ -18,7 +18,7 @@ function parseSensorLine(stdout) {
     };
 }
 
-// Converts one hwmon millidegree reading to the whole-degree resolution consumers use.
+// `text` is a hwmon reading in millidegrees Celsius.
 function parseTemperature(text) {
     const value = Number(String(text ?? "").trim());
     if (!String(text ?? "").trim() || !Number.isFinite(value) || value <= 0)

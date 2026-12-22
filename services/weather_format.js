@@ -1,18 +1,11 @@
 /**
- * Presentation policy for the weather service: WMO descriptions, icon selection, compass
- * bearings, UV bands, staleness wording, and the number formatting the dashboard tiles
- * render. Weather.qml owns the process and the lifecycle; nothing here touches either, so
- * all of it is reachable from `node --test`.
- *
- * Every formatter accepts a value the service does not have yet and answers PLACEHOLDER or
- * an empty caption, so a first load before the first successful fetch keeps its layout.
+ * Every formatter accepts a value that has not been fetched yet and returns PLACEHOLDER or an
+ * empty caption, so the dashboard keeps its layout before the first successful fetch.
  */
 
 .pragma library
 
-// #96 froze these. The background tick, how stale a reading has to be for opening the
-// dashboard to refetch, the bounded retry ladder after a failure, and the age at which a
-// surviving last-good reading admits how old it is.
+// REFRESH_IF_OLDER_MS applies when the dashboard opens, between background ticks.
 const BACKGROUND_INTERVAL_MS = 1800000;
 const REFRESH_IF_OLDER_MS = 600000;
 const RETRY_DELAYS_MS = [30000, 120000, 300000];
@@ -63,11 +56,8 @@ function describeCode(code) {
 }
 
 /**
- * The asset filename for a WMO code. `isDay` is Open-Meteo's `is_day` flag; only the codes
- * with a distinct night rendering read it, and an absent flag means daytime.
- *
- * Every name this can return must exist under assets/icons/weather — the test walks all
- * hundred codes to hold that.
+ * `isDay` is Open-Meteo's `is_day` flag; an absent flag means daytime. Every name returned must
+ * exist under assets/icons/weather.
  */
 function iconFor(code, isDay) {
     const c = parseInt(code);
@@ -123,10 +113,7 @@ function iconFor(code, isDay) {
     return "cloudy.svg";
 }
 
-/**
- * Sixteen-point bearing. Each point owns half a step either side of its own bearing, so N
- * runs from 348.75 through 11.25 and the modulo has to happen after the rounding.
- */
+// N covers 348.75 through 11.25, so the modulo has to happen after the rounding.
 function compass(degrees) {
     if (!isNumber(degrees))
         return "";
@@ -148,10 +135,7 @@ function describeUv(uv) {
     return "extreme";
 }
 
-/**
- * The eleven-point WHO scale compressed to the tile's five dots: one dot per band, so the
- * lit run says which band the reading sits in rather than being a bare eleventh of it.
- */
+// How many of the tile's five dots to light: one for each WHO UV band reached.
 function uvSteps(uv) {
     if (!isNumber(uv) || uv < 1)
         return 0;
@@ -166,11 +150,7 @@ function uvSteps(uv) {
     return 5;
 }
 
-/**
- * How the card admits its readings are old. Empty until STALE_AGE_MS, so an ordinary
- * between-ticks gap says nothing. `lastUpdated` of 0 is "no reading has ever arrived",
- * which the placeholders already say.
- */
+// Empty until STALE_AGE_MS. A `lastUpdated` of 0 means that no reading has ever arrived.
 function staleNotice(lastUpdated, now) {
     if (!isNumber(lastUpdated) || lastUpdated <= 0)
         return "";
@@ -192,7 +172,6 @@ function formatPercent(value) {
     return isNumber(value) ? String(Math.round(value)) : PLACEHOLDER;
 }
 
-// A bare index with no unit after it, such as UV.
 function formatIndex(value) {
     return isNumber(value) ? String(Math.round(value)) : PLACEHOLDER;
 }
@@ -205,8 +184,6 @@ function formatPrecipitation(mm) {
     return isNumber(mm) ? mm.toFixed(1) : PLACEHOLDER;
 }
 
-// Both fields padded, so a column of times lines up on the colon rather than stepping in
-// and out by a character between morning and afternoon.
 function formatClock(date) {
     if (!date || isNaN(date.getTime()))
         return PLACEHOLDER;
