@@ -163,7 +163,8 @@ Button {
             }
         }
 
-        layer.enabled: true
+        // Only the ripple needs clipping; the background rounds its own corners.
+        layer.enabled: ripple.opacity > 0
         layer.effect: OpacityMask {
             maskSource: Rectangle {
                 width: buttonBackground.width
