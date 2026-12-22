@@ -4,16 +4,9 @@ import qs.services
 import "warning_state.js" as Warning
 
 /**
- * RAM now with the capacity behind it, and swap as a second reading on the same card and a
- * second line on the same plot.
- *
- * Swap is here rather than on a card of its own because a machine reaching past RAM is one
- * movement: split across two cards it would read as two unrelated numbers, and the reader
- * would have to line up their timelines to see that one caused the other.
- *
- * Swap warns lower than RAM does and warns on its own. A machine paging heavily while RAM is
- * still under its threshold is exactly the state worth catching, and it is invisible if one
- * reading can only go red behind the other.
+ * RAM and swap on one plot, so that a machine spilling from one into the other is visible as a
+ * single event. Swap warns independently and at a lower threshold, because heavy paging can
+ * start while RAM is still under its own.
  */
 PerformanceCard {
     id: root
@@ -21,9 +14,8 @@ PerformanceCard {
     readonly property bool memoryWarning: Warning.atThreshold(ResourceUsage.memoryUsedPercentage, Warning.MEMORY_USAGE)
     readonly property bool swapWarning: Warning.atThreshold(ResourceUsage.swapUsedPercentage, Warning.SWAP_USAGE)
 
-    // Swap that was never configured is not swap sitting empty. A zero reading would report
-    // on a resource this machine does not have, so the reading and the series both go — and
-    // nothing about the card's size follows from which machine this is.
+    // A machine without swap shows no swap reading, because a zero would look like swap that is
+    // configured and empty.
     readonly property bool swapConfigured: ResourceUsage.swapTotal > 0
 
     symbol: "memory"
@@ -58,8 +50,7 @@ PerformanceCard {
             font.pixelSize: Appearance.font.pixelSize.normal
             color: Appearance.colors.colSubtext
             anchors.bottom: parent.bottom
-            // Lifted onto the figure's digits rather than hanging under them, as on the
-            // weather tiles.
+            // Lines the unit up with the figure's digits.
             anchors.bottomMargin: 6
         }
 
@@ -80,8 +71,6 @@ PerformanceCard {
         spacing: 2
         visible: root.swapConfigured
 
-        // Named before it is stated: a used-of-total in the corner of a memory card would
-        // otherwise be read as another way of saying the headline.
         Text {
             text: "Swap"
             font.family: Appearance.font.family.main
@@ -120,9 +109,8 @@ PerformanceCard {
         secondaryRole: root.swapConfigured ? "swapUsedPercentage" : ""
         secondaryKey: root.swapConfigured ? "Swap" : ""
         secondaryColor: Appearance.colors.colTertiary
-        // Both series are fractions of their own resource, so one 0–100% scale is what makes
-        // them comparable at all. Fixed and unlabelled: a ceiling that moved would draw a
-        // machine at half its RAM and one at all of it as the same shape.
+        // Fixed, because a moving scale would draw a half-full machine and a full one as the
+        // same shape.
         maximum: 1
     }
 }

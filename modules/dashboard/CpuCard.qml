@@ -4,16 +4,9 @@ import qs.services
 import "warning_state.js" as Warning
 
 /**
- * Aggregate CPU usage now, with the last minute of it under the number, and the package
- * temperature beside it.
- *
- * Temperature is a second reading rather than a second line: degrees and percent share no
- * scale, and putting them on one would make the plot's vertical axis mean two things at
- * once. It carries the machine's own critical threshold because 78°C means nothing until it
- * is read against the limit of the part it was measured on.
- *
- * The two readings warn independently. A busy machine is not a hot one, and a card that
- * reddened both would take the reader to the fan when the answer was a runaway process.
+ * CPU usage over the last minute, with the package temperature beside it. Temperature is not
+ * plotted because degrees and percent share no scale. The two readings warn independently: a
+ * busy machine is not necessarily a hot one.
  */
 PerformanceCard {
     id: root
@@ -21,12 +14,9 @@ PerformanceCard {
     readonly property bool usageWarning: Warning.atThreshold(ResourceUsage.cpuUsage, Warning.CPU_USAGE)
     readonly property bool temperatureWarning: Warning.temperatureWarning(ResourceUsage.cpuTemperature, ResourceUsage.cpuTemperatureCritical)
 
-    // 0°C is a reading a machine can genuinely take, so an absent sensor has to be absent
-    // rather than cold.
+    // 0°C is a valid reading, so a missing sensor is null rather than zero.
     readonly property bool temperatureAvailable: ResourceUsage.cpuTemperature !== null
     readonly property string temperatureText: root.temperatureAvailable ? `${ResourceUsage.cpuTemperature}°C` : "—"
-    // A threshold this machine did not report is not one the card may state, and a threshold
-    // standing on its own beside an em dash describes nothing.
     readonly property string criticalText: root.temperatureAvailable && ResourceUsage.cpuTemperatureCritical !== null ? `Critical ${ResourceUsage.cpuTemperatureCritical}°C` : ""
 
     symbol: "developer_board"
@@ -61,8 +51,7 @@ PerformanceCard {
             font.pixelSize: Appearance.font.pixelSize.normal
             color: Appearance.colors.colSubtext
             anchors.bottom: parent.bottom
-            // Lifted onto the figure's digits rather than hanging under them, as on the
-            // weather tiles.
+            // Lines the unit up with the figure's digits.
             anchors.bottomMargin: 6
         }
     }
@@ -108,9 +97,8 @@ PerformanceCard {
         primaryRole: "cpuUsage"
         primaryKey: "Usage"
         primaryColor: Appearance.colors.colPrimary
-        // A fraction of the cores available, so the ceiling is the machine being fully
-        // busy. Fixed, and left unlabelled: a usage plot that rescaled would draw a quiet
-        // minute and a saturated one as the same shape.
+        // Fixed, because a usage plot that rescaled would draw a quiet minute and a saturated
+        // one as the same shape.
         maximum: 1
     }
 }

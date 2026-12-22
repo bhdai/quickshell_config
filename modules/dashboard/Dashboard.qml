@@ -7,12 +7,7 @@ import qs.services
 import "dashboard_metrics.js" as Metrics
 
 /**
- * The surface behind the bar clock. It owns the window, the focus grab, which destination is
- * showing, and the `dashboard` IPC target.
- *
- * Destinations are entries in `tabs` and panes naming the canvases they want as their implicit
- * sizes; the card owns their temporary transition residency, while nothing here decides how
- * big any of them are.
+ * The dashboard's window, focus grab, current destination and `dashboard` IPC target.
  */
 Scope {
     id: root
@@ -25,8 +20,7 @@ Scope {
     ]
     property string currentTab: "dashboard"
 
-    // Every entry point through the bar lands on Dashboard, whatever a previous IPC call
-    // left showing.
+    // Opening from the bar always lands on Dashboard, whatever an earlier IPC call selected.
     function toggle(): void {
         if (root.isOpen) {
             root.isOpen = false;
@@ -54,10 +48,8 @@ Scope {
             visible: root.isOpen
 
             exclusiveZone: 0
-            // Big enough for the largest destination and then fixed, so the card resizes
-            // inside a surface that never moves. The window is wider than the card on every
-            // tab but the widest; the mask is what keeps that border from swallowing the
-            // clicks that dismiss the dashboard.
+            // Fixed at the size of the largest destination, so that the card resizes inside a
+            // surface that never does. See WINDOW_W in dashboard_metrics.js.
             implicitWidth: Metrics.WINDOW_W
             implicitHeight: Metrics.WINDOW_H
 
@@ -77,17 +69,16 @@ Scope {
                 }
             }
 
-            // Only the card is clickable. Everything around it falls through to whatever is
-            // under the dashboard, which is what clears the focus grab and closes it.
+            // Clicks outside the card fall through to whatever is below, which clears the focus
+            // grab and closes the dashboard.
             mask: Region {
                 item: card
             }
 
             DashboardCard {
                 id: card
-                // Hung from the top rather than centred: centring would walk the card up and
-                // down the window as a destination taller or shorter than the last one
-                // animated in, on top of the resize it is already doing.
+                // Anchored to the top because centring would also move the card vertically
+                // while its height animates.
                 anchors.top: parent.top
                 anchors.topMargin: Metrics.MARGIN
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -98,8 +89,8 @@ Scope {
         }
     }
 
-    // Strings rather than exit codes: `qs ipc call` cannot distinguish a missing target
-    // from a handler that failed, so every outcome names itself.
+    // Outcomes are returned as strings because `qs ipc call` does not distinguish a missing
+    // target from a handler that failed.
     IpcHandler {
         target: "dashboard"
 

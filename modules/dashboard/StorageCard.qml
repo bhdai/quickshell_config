@@ -6,40 +6,27 @@ import "storage_gauge.js" as Gauge
 import "warning_state.js" as Warning
 
 /**
- * How full the root filesystem is, as a gauge, a percentage and the capacity behind it.
- *
- * The one card on this destination with no history under it. A filesystem fills over hours,
- * and sixty seconds of that would be a flat line drawn to imply it was worth watching. What
- * it gets instead is the destination's only closed shape: everything else here is a line
- * running off the left edge, and this is a quantity with an end.
- *
- * The gauge is Material 3's progress anatomy at gauge size, the same one `StyledProgressBar`
- * draws flat — a rounded active arc, a track broken away from it by the same 4px, and a dot
- * marking where a full filesystem would end. Occupancy and the percentage are the same
- * reading twice, which is why they share a colour and share it in warning state too. The
- * track keeps its own: what is left of the filesystem is not the reading that crossed.
+ * Root filesystem occupancy. It has no history plot because a filesystem fills over hours and a
+ * minute of it would be a flat line. The gauge follows the same Material 3 progress anatomy as
+ * `StyledProgressBar`.
  */
 PerformanceCard {
     id: root
 
-    // The reading itself, not the sweep below — the arc counts up to its figure on every
-    // arrival at the destination, and a warning taken off that would light on the way past
-    // 90% of a disk that is only half full.
+    // Uses the reading rather than the animated value, which lags behind it while the gauge
+    // sweeps.
     readonly property bool occupancyWarning: Warning.atThreshold(ResourceUsage.diskUsedPercentage, Warning.STORAGE_OCCUPANCY)
 
     readonly property int gaugeSize: 128
     readonly property int gaugeStroke: 8
-    // The stroke straddles the path, so the arc is drawn half a stroke inside the edge.
+    // The stroke straddles the path, so the arc sits half a stroke inside the edge.
     readonly property real gaugeRadius: (root.gaugeSize - root.gaugeStroke) / 2
 
-    // Nothing is known about the filesystem until the first `df` returns, and 0% is a
-    // filesystem that exists and is empty.
+    // Null until the first `df` returns, which is different from an empty filesystem at 0%.
     readonly property bool occupancyKnown: ResourceUsage.diskUsedPercentage !== null
 
-    // The pane is destroyed while another destination is showing, so this runs on every
-    // arrival rather than once a session: the gauge sweeps up to the reading and the figure
-    // counts with it. It is the one piece of motion on a card whose number holds still for
-    // an hour at a time.
+    // Goes from 0 to 1 when the pane loads, which sweeps the gauge up to its reading on every
+    // visit.
     property real revealed: 0
     readonly property real shownOccupancy: root.occupancyKnown ? ResourceUsage.diskUsedPercentage * root.revealed : 0
     readonly property var arcs: Gauge.occupancyArcs(root.shownOccupancy, root.gaugeRadius, root.gaugeStroke)
@@ -53,8 +40,7 @@ PerformanceCard {
         NumberAnimation {
             duration: 550
             easing.type: Easing.BezierSpline
-            // Deliberately not the overshooting spatial curve: an arc that ran past its
-            // reading and came back would report a fuller disk than the machine has.
+            // Not an overshooting curve, because the arc would briefly report a fuller disk.
             easing.bezierCurve: Appearance.animation.expressiveEffects
         }
     }
@@ -71,8 +57,6 @@ PerformanceCard {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
 
-            // What is left of the filesystem, drawn first so the reading is never underneath
-            // the room it has to grow into.
             ShapePath {
                 strokeColor: Appearance.colors.colSecondaryContainer
                 strokeWidth: root.gaugeStroke
@@ -114,8 +98,7 @@ PerformanceCard {
             }
         }
 
-        // Where a full filesystem would end. In the arc's own colour because that is what
-        // would eventually reach it, and gone once it has.
+        // Marks where a full filesystem would end.
         Rectangle {
             readonly property real endAngle: (Gauge.START_ANGLE + Gauge.SWEEP) * Math.PI / 180
 
@@ -158,13 +141,11 @@ PerformanceCard {
                     font.pixelSize: Appearance.font.pixelSize.normal
                     color: Appearance.colors.colSubtext
                     anchors.bottom: parent.bottom
-                    // Lifted onto the figure's digits rather than hanging under them, as on
-                    // the weather tiles.
+                    // Lines the unit up with the figure's digits.
                     anchors.bottomMargin: 6
                 }
             }
 
-            // A gauge could as easily be read as the space left, and one word settles it.
             Text {
                 text: "used"
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -182,8 +163,6 @@ PerformanceCard {
         anchors.verticalCenter: parent.verticalCenter
         spacing: 2
 
-        // Which filesystem all of this is about, before any of it is stated — the card
-        // reports on one mount and never offers a choice of another.
         Text {
             text: "Root filesystem"
             font.family: Appearance.font.family.main
@@ -205,8 +184,8 @@ PerformanceCard {
             color: Appearance.colors.colSubtext
         }
 
-        // Not the total less the used: a filesystem keeps blocks back that nothing here can
-        // spend, so this is the only line on the card that says how much more will fit.
+        // Not total minus used, because filesystems reserve blocks that ordinary users cannot
+        // spend.
         Text {
             text: `${ResourceUsage.formatBytes(ResourceUsage.diskAvailableBytes)} free`
             topPadding: 10

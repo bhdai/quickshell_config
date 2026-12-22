@@ -4,19 +4,17 @@ import qs.modules.common.widgets
 import "dashboard_metrics.js" as Metrics
 
 /**
- * Material 3 primary tabs: equal-width cells holding an icon over a label, with the indicator
- * hugging those two lines rather than the cell. Each tab carries a stable key separately from
- * its presentation label and icon, and the signal carries that key.
+ * Material 3 primary tabs. The indicator is as wide as the active tab's content rather than its
+ * cell.
  */
 Item {
     id: root
 
     required property var tabs
     required property string current
-    // The width this bar will have once the card has finished resizing to the destination
-    // being selected. Handed down rather than measured here: while a switch runs, everything
-    // this bar is laid out in is still travelling, and an indicator aimed at a width that
-    // moves every frame never gets to run its curve.
+    // The bar's width once the card has finished resizing to the selected destination. The
+    // bar's own width is still animating during a switch, so the indicator cannot be placed
+    // from it.
     required property real settledBarWidth
     property Item gridFocusTarget: null
 
@@ -27,13 +25,12 @@ Item {
 
     signal selected(string tab)
 
-    // M3's minimum indicator length, for a label narrower than the indicator can be.
+    // M3's minimum indicator length.
     readonly property real minimumIndicator: 24
-    // The lane at the bottom the indicator and the divider share. The tabs stop above it, so
-    // a tab's state layer never draws over the indicator or the rule under it.
+    // The tabs stop above this lane, so a hover layer never draws over the indicator or
+    // divider.
     readonly property real indicatorHeight: 3
-    // For the offscreen geometry fixture: whether the indicator ends up on the active label
-    // is a measurement, not something a source assertion can see.
+    // Read by the geometry fixtures in tests/.
     readonly property Item indicatorItem: indicator
 
     function focusCurrentTab(): bool {
@@ -64,10 +61,8 @@ Item {
                 required property int index
                 required property var modelData
                 readonly property bool active: root.current === modelData.key
-                // Published from the delegate because only the delegate knows how wide its
-                // own two lines drew. Deliberately the natural width of the content and not
-                // where the content ended up: this never depends on the cell the delegate was
-                // laid into, which makes it the one geometry the indicator may read mid-move.
+                // The content's natural width, which does not depend on the cell, so the
+                // indicator can read it while the card is still resizing.
                 readonly property real contentWidth: Math.max(icon.implicitWidth, label.implicitWidth)
 
                 width: row.width / repeater.count
@@ -83,10 +78,7 @@ Item {
                     }
                 }
 
-                // The whole cell is what accepts the pointer, so the whole cell is what
-                // lights up. A layer hugging the two lines was tried and reads wrong: it
-                // lit from anywhere in the tab, which puts the response on a shape the
-                // pointer is not necessarily over.
+                // Fills the cell because the whole cell accepts the pointer.
                 Rectangle {
                     anchors.fill: parent
                     radius: Appearance.rounding.small
@@ -113,8 +105,6 @@ Item {
                         fill: tab.active ? 1 : 0
                         color: tab.active ? Appearance.colors.colPrimary : Appearance.colors.colOnSurfaceVariant
 
-                        // The glyph filling in is what says the destination became current,
-                        // so it runs on the same clock as the colour it fills into.
                         Behavior on fill {
                             NumberAnimation {
                                 duration: Appearance.animation.elementMove.duration
@@ -175,9 +165,7 @@ Item {
         radius: height / 2
         color: Appearance.colors.colPrimary
 
-        // Found by asking the delegates rather than by indexing them, so it is null until they
-        // exist. It is the bar's focus target as well as the content the indicator is as wide
-        // as; where that content sits is not read from it.
+        // Null until the delegates exist.
         readonly property Item activeTab: {
             for (let i = 0; i < repeater.count; i++) {
                 const item = repeater.itemAt(i);
@@ -187,25 +175,18 @@ Item {
             return null;
         }
 
-        // One tab's share of the bar once the card has settled — the same stride idiom the
-        // workspace indicator's row is built from, and for the same reason: a position that is
-        // arithmetic from an index and a width that does not move can be aimed at on the frame
-        // of the click. A Behavior's animation restarts from wherever it currently is every
-        // time its target changes, so an indicator placed over the laid-out row instead is
-        // re-pinned on every frame the card resizes and only sets off once the card has
-        // already arrived.
+        // Computed from the settled width rather than read from the laid-out row. A Behavior
+        // restarts its animation whenever its target changes, so a target that moved with the
+        // resizing card would hold the indicator back until the card had arrived.
         readonly property real stride: root.settledBarWidth / repeater.count
 
-        // The width is the active tab's content and the position is arithmetic, so the two
-        // travel on their own clocks. Deliberately not `x: … - width / 2`: an x binding that
-        // reads the animating width re-targets its own animation on every frame the width
-        // advances, which is the same freeze one level down.
+        // The position uses targetWidth, not the animating width, for the same reason: reading
+        // `width` would re-target the x animation on every frame.
         readonly property real targetWidth: activeTab ? Math.max(root.minimumIndicator, activeTab.contentWidth) : 0
         readonly property real targetX: stride * root.currentIndex + (stride - targetWidth) / 2
 
-        // The card is destroyed and rebuilt every time the dashboard opens, so the first
-        // placement is not a move. Without this the indicator slides in from the row's left
-        // edge on every open.
+        // The card is rebuilt on every open. Without this the indicator would slide in from the
+        // left edge each time.
         property bool placed: false
         Component.onCompleted: Qt.callLater(() => indicator.placed = true)
 
@@ -220,9 +201,7 @@ Item {
                 easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
             }
         }
-        // Overshoots its new length and settles back, which is what makes a travelling
-        // indicator read as one shape stretching between the labels rather than a block of a
-        // new size appearing in a new place.
+        // This curve overshoots, so the indicator appears to stretch between labels.
         Behavior on width {
             enabled: indicator.placed
             NumberAnimation {

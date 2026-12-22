@@ -1,32 +1,22 @@
 /**
- * The vertical scale the two network series share, and how it is allowed to move.
- *
- * Throughput has no ceiling to plot against: a link's capacity is not something this shell
- * can measure, so the scale has to come from the traffic itself. That makes the scale a way
- * for the card to mislead — a rescale and a change in traffic draw the same movement — which
- * is why the ceiling this produces is stated on the plot rather than left implicit, and why
- * it is damped instead of tracking the ring's maximum sample for sample.
+ * The vertical scale shared by the two network series. The link's capacity cannot be measured
+ * here, so the scale comes from the traffic itself. A rescale looks the same as a change in
+ * traffic, so the scale is labelled on the plot and falls gradually.
  */
 
 .pragma library
 
-// An idle minute peaks at zero, and a plot cannot be drawn against a scale of zero. One
-// KiB/s is small enough that real traffic immediately leaves it behind, so the floor only
-// ever describes a network that is doing nothing.
+// An idle minute peaks at zero, which is not a usable scale.
 const FLOOR_BYTES_PER_SECOND = 1024;
 
-// How much of the distance to a lower target the ceiling gives up per sample. Halving is
-// slow enough to read as one movement and short enough that a spike does not hold the plot
-// squashed long after it has left the window.
+// The share of the distance to a lower target that the ceiling drops per sample.
 const FALL_FRACTION = 0.5;
 
-// Below this, another step would move the plot by less than it costs the reader to notice
-// the ceiling label change again.
+// Within this fraction of the target the ceiling snaps to it, so that the label stops changing.
 const SETTLE_FRACTION = 0.01;
 
-// The fastest reading in one direction's window, or null if the window holds no reading at
-// all. Non-finite entries are gaps rather than readings: a direction that spent the minute
-// rebaselining has no peak, which a zero would misreport as a minute of silence.
+// Null if the window holds no reading. Non-finite values are gaps, and reporting zero for them
+// would claim a silent minute.
 function peakRate(values) {
     let peak = null;
     for (const value of values)
@@ -35,8 +25,6 @@ function peakRate(values) {
     return peak;
 }
 
-// The scale both directions would need right now: whichever of them peaked higher, never
-// under the floor.
 function ceilingTarget(downloadPeak, uploadPeak) {
     let target = FLOOR_BYTES_PER_SECOND;
     for (const peak of [downloadPeak, uploadPeak])
@@ -45,11 +33,9 @@ function ceilingTarget(downloadPeak, uploadPeak) {
     return target;
 }
 
-// Where the ceiling goes next, given where it is. Deliberately asymmetric: it reaches a
-// burst on the sample the burst arrives, because a reading over the ceiling is drawn clamped
-// to it and a lagging rise would flatten the top off the spike. It comes back down gradually,
-// because a peak leaving the window would otherwise lift every line on the plot in one step —
-// which is the movement traffic that stopped would make.
+// Rises at once, because a reading above the ceiling is drawn clamped and would lose the top of
+// its spike. Falls gradually, because dropping in one step when a peak leaves the window would
+// make every line jump.
 function settleCeiling(previous, target) {
     if (!Number.isFinite(previous) || target >= previous)
         return target;

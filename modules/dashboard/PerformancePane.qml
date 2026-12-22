@@ -1,11 +1,6 @@
 import QtQuick
 import "dashboard_metrics.js" as Metrics
 
-/**
- * The four cards of the Performance destination, each placed at the rectangle the metrics
- * module names for it. The pane is the canvas its destination declared, so a card that
- * outgrew its rectangle would overlap its neighbour rather than move the window.
- */
 Item {
     id: root
 

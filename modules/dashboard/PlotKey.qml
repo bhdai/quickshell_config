@@ -2,28 +2,22 @@ import QtQuick
 import qs.modules.common
 
 /**
- * One line of a plot named in the colour and the stroke it is drawn in. Empty text is a
- * series the card does not have, and takes no room.
+ * One entry in a plot's legend. Hidden when `text` is empty.
  */
 Row {
     id: root
 
     property alias text: label.text
-    // A number about this series and nothing else — a peak, a share, whatever the card is
-    // stating per line. What window it belongs to is the legend's to say once, not each
-    // key's to repeat.
+    // A number about this series, such as its peak. The legend's caption says what it means.
     property alias value: valueLabel.text
     property color color: Appearance.colors.colPrimary
-    // Whether the line this names is drawn dashed. Colour alone would under-report a plot
-    // that distinguishes its series twice, and a reader who noticed the dash would come to
-    // the legend to find two identical dots.
+    // Whether the plotted line is dashed, so that the swatch matches it.
     property bool dashed: false
 
     spacing: 4
     visible: root.text !== ""
 
-    // One footprint either way: a legend that changed width with the shape of its swatch
-    // would shift the keys sideways for a reason that says nothing about the data.
+    // Both swatches share one size so that the choice does not shift the legend.
     Item {
         implicitWidth: 8
         implicitHeight: 8
