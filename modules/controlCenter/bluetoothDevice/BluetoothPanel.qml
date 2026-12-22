@@ -26,6 +26,13 @@ Item {
     // The subpage slides in from beyond the right edge.
     clip: true
 
+    // Discovery keeps the radio busy until someone stops it, and closing the control center
+    // destroys this panel without going through `closePanel`.
+    Component.onDestruction: {
+        if (root.adapter)
+            root.adapter.discovering = false;
+    }
+
     onDetailDeviceChanged: {
         if (!detailDevice)
             detailOpen = false;

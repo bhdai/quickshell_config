@@ -4,7 +4,6 @@ import QtQuick.Layouts
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
-import Quickshell.Bluetooth
 import "./quickToggles/"
 import "./notifications/"
 import "./wifiNetwork/"
@@ -54,11 +53,6 @@ ColumnLayout {
     // panels takes two writes, and the binding below re-evaluates between them, so the Loader
     // built and tore down the notification list on the way from one panel to the other.
     property string openPanel: ""
-
-    onOpenPanelChanged: {
-        if (openPanel !== "bluetooth" && Bluetooth.defaultAdapter)
-            Bluetooth.defaultAdapter.discovering = false;
-    }
 
     Rectangle {
         id: controlPannel
