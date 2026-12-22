@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 
-# A collapsed notification group must build three preview rows, not one per notification it
-# holds. The expanded list sits beside the previews in the same layout, and a Repeater builds
-# its delegates whether or not the item holding them is visible — so every open of the control
-# center paid for every notification the store had ever kept, all of them invisible.
+# A collapsed notification group must build three preview rows, not one per notification. A
+# Repeater builds its delegates even when the item holding them is invisible, so a hidden
+# expanded list would make every open of the control center pay for the whole store.
 
 set -euo pipefail
 
@@ -49,7 +48,7 @@ if ((collapsed > 4)); then
     exit 1
 fi
 
-# And expanding still shows all of them, or the previous check passes by showing nothing.
+# Otherwise the previous check would pass on a group that shows nothing.
 if ((expanded < stored)); then
     cat "$log"
     echo "An expanded group of $stored built only $expanded rows"

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
-# The special-workspace treatment is supposed to cost zero horizontal pixels: the overlay is
-# a sibling drawn over the dot row, not a member of it, so the bar's layout must not move
-# when a special is raised. This builds the real widget and measures it both ways.
+# The special-workspace overlay is drawn over the dot row, so raising a special must not change
+# the widget's width. This builds the real widget and measures it both ways.
 
 set -euo pipefail
 
@@ -15,8 +14,8 @@ trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$test_dir/config/modules/bar" "$test_dir/runtime"
 chmod 700 "$test_dir/runtime"
 
-# An `import qs.<dir>` compiles every file in that directory, so the tree holds the indicator
-# and what it imports and nothing else. The rest of modules/bar pulls in half the services.
+# An `import qs.<dir>` compiles every file in that directory, and the rest of modules/bar pulls
+# in half the services.
 ln -s "$repo_root/modules/common" "$test_dir/config/modules/common"
 ln -s "$repo_root/assets" "$test_dir/config/assets"
 ln -s "$repo_root/modules/bar/WorkspaceIndicator.qml" "$test_dir/config/modules/bar/WorkspaceIndicator.qml"
@@ -25,8 +24,7 @@ ln -s "$fixture_dir/shell.qml" "$test_dir/config/shell.qml"
 
 log="$test_dir/load.log"
 
-# Timed out rather than left to run: a measurement that throws never reaches Qt.quit(), and
-# an offscreen shell with nothing to draw to will happily sit there forever.
+# Timed out because a measurement that throws never reaches Qt.quit().
 if ! QT_QPA_PLATFORM=offscreen \
     WAYLAND_DISPLAY= \
     XDG_RUNTIME_DIR="$test_dir/runtime" \
@@ -36,10 +34,8 @@ if ! QT_QPA_PLATFORM=offscreen \
     exit 1
 fi
 
-# A binding that throws still leaves the object standing and the measurement still logs, so a
-# broken one would otherwise look like a widget that simply drew nothing. Hyprland's socket is
-# absent by design here — this measures the row at its floor — and its singleton says so on
-# every call; that is the fixture's environment, not a defect in the widget.
+# A binding that throws still lets the measurement log, so errors have to be looked for.
+# Hyprland's socket is absent by design here, and its singleton says so on every call.
 if grep -v 'quickshell\.ipc\|Hyprland' "$log" | grep -qE 'ERROR|TypeError|ReferenceError|Unable to assign'; then
     cat "$log"
     echo "The workspace indicator loaded with errors"
@@ -67,7 +63,7 @@ if [[ "$raised" != "$resting" ]]; then
     exit 1
 fi
 
-# The blur and the overlay share one driver, so this is also the overlay being fully faded in.
+# The blur and the overlay share one driver, so this also shows the overlay fully faded in.
 if [[ "$reveal" != 1 ]]; then
     echo "Expected the special reveal to have settled at 1, got $reveal"
     exit 1

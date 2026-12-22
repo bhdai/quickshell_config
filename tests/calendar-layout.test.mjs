@@ -7,8 +7,8 @@ import { loadQmlJs } from "./load-qml-js.mjs";
 const repoRoot = path.dirname(path.dirname(new URL(import.meta.url).pathname));
 const { weekDays, checkLeapYear, getMonthDays, getDateInXMonthsTime, getDayOfWeekMondayFirst, getCalendarLayout } = loadQmlJs(path.join(repoRoot, "modules", "dashboard", "calendar_layout.js"), ["weekDays", "checkLeapYear", "getMonthDays", "getDateInXMonthsTime", "getDayOfWeekMondayFirst", "getCalendarLayout"]);
 
-// The grid is a fixed six rows against a fixed-height card, so a month that needs a
-// seventh row would silently lose days and one that needs five would leave a gap.
+// The card has a fixed height for six rows, so a seventh would lose days and a fifth would
+// leave a gap.
 const cells = grid => grid.flat();
 const days = grid => cells(grid).map(cell => cell.day);
 
@@ -23,8 +23,8 @@ test("Sunday is the last column, not the first", () => {
 });
 
 test("a month always fills exactly six rows of seven cells", () => {
-    // February 2026 starts on a Sunday, so its 28 days span six rows here where a
-    // Sunday-first calendar would need only five.
+    // February 2026 starts on a Sunday, so its 28 days need five weeks here and only four in a
+    // Sunday-first calendar.
     for (const viewDate of [new Date(2026, 1, 1), new Date(2026, 6, 1), new Date(2025, 11, 1)]) {
         const grid = getCalendarLayout(viewDate, false);
         assert.equal(grid.length, 6);
@@ -52,7 +52,6 @@ test("leading and trailing cells come from the neighbouring months", () => {
     const grid = getCalendarLayout(new Date(2026, 6, 1), false);
     const flat = cells(grid);
 
-    // June has 30 days and July 31, so the fill runs 29, 30 then 1 … 31 then 1 …
     assert.deepEqual(days(grid).slice(0, 2), ["29", "30"]);
     assert.equal(flat[2].today, 0);
     assert.deepEqual(days(grid).slice(2, 33), Array.from({ length: 31 }, (_, i) => String(i + 1)));
@@ -98,7 +97,6 @@ test("today is marked only in the month actually being viewed", () => {
     assert.equal(marked.length, 1);
     assert.equal(marked[0].day, String(today.getDate()));
 
-    // Navigating away must not mark a neighbouring month's same-numbered day.
     const nextMonth = getCalendarLayout(new Date(today.getFullYear(), today.getMonth() + 1, 1), false);
     assert.equal(cells(nextMonth).filter(cell => cell.today === 1).length, 0);
 });

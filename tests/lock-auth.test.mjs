@@ -35,8 +35,8 @@ test("each failure role has a state of its own", () => {
     assert.equal(fieldState(false, Role.Unavailable, false), State.Unavailable);
 });
 
-// The field belongs to the attempt being typed, not to the one that ended: a field that
-// stayed red under the characters going into it would say the new attempt had already failed.
+// A field that stayed red while a new password is typed would say the new attempt had already
+// failed.
 test("typing again returns the field to ordinary dots, whatever the last attempt ended in", () => {
     for (const role of failureRoles) {
         assert.equal(fieldState(false, role, true), State.Typing);
@@ -50,9 +50,8 @@ test("the three failures look like three different things", () => {
     assert.equal(new Set(looks).size, looks.length);
 });
 
-// One mistyped password is the only failure the user can fix by trying again immediately,
-// and the shake is what says so. Shaking at a lockout or a dead service would tell them to
-// retype, which is exactly the wrong instruction.
+// A mistyped password is the only failure that retrying fixes. Shaking at a lockout or a dead
+// service would tell the user to retype.
 test("only a rejected password shakes", () => {
     assert.equal(treatment(State.Rejected).shake, true);
 
@@ -91,9 +90,8 @@ test("idle and typing are quiet", () => {
     }
 });
 
-// The idle, typing and authenticating copy has no other home; the failure copy comes from
-// the conversation and its result code, and duplicating it here would be a second source of
-// the same sentence.
+// The failure copy comes from the PAM conversation and its result code, so it must not be
+// duplicated here.
 test("every state that has no message of its own carries its own copy", () => {
     for (const state of [State.Idle, State.Typing, State.Authenticating]) {
         assert.notEqual(treatment(state).copy, "");
@@ -114,8 +112,8 @@ test("an unrecognised state is treated as idle", () => {
     assert.deepEqual(treatment("a-seventh-state"), treatment(State.Idle));
 });
 
-// The two enums are string-identical by hand: a .pragma library cannot import another, so
-// nothing but this stops a role added to LockLogic from silently falling through to idle.
+// The two enums are kept identical by hand because a .pragma library cannot import another. A
+// role missing here would silently fall through to idle.
 test("every message role the lock can produce is a state here", () => {
     const roles = Object.keys(MessageRole).map(key => MessageRole[key]);
 

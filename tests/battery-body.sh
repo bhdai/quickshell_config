@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-# The state → glyph rule is unit-tested; this checks it is actually wired to what gets drawn,
-# and that the trailing glyph stays an overhang rather than widening the body it hangs off.
+# Checks that the unit-tested glyph rule is wired to what BatteryBody draws, and that the
+# overhanging glyph does not widen the body.
 
 set -euo pipefail
 
@@ -47,7 +47,6 @@ expect_glyph() {
     fi
 }
 
-# The bolt means current is moving, and nothing else does.
 expect_glyph discharging nob
 expect_glyph charging bolt
 expect_glyph held nob
@@ -57,9 +56,8 @@ fill_of() {
     sed -n "s/.*name=$1 .*fill=\([^ ]*\).*/\1/p" <<<"$results"
 }
 
-# With the glyph out of it, the fill is the only thing left saying whether the cable is in. The
-# charge threshold makes "plugged in, no current" the common state, so it must read as on-power
-# and not as running down.
+# With a charge threshold, "plugged in, no current" is the common state, so the fill must read
+# as on-power rather than as running down.
 if [[ "$(fill_of held)" != "$(fill_of charging)" ]]; then
     echo "held did not take the charging fill:"
     echo "$results"
@@ -72,8 +70,7 @@ if [[ "$(fill_of held)" == "$(fill_of discharging)" ]]; then
     exit 1
 fi
 
-# Every state measures the same: the glyph overhangs the body, so it must not add width, or the
-# bar would reflow each time the cable moves.
+# The glyph must not add width, or the bar would reflow each time the cable moves.
 widths="$(sed -n 's/.*width=\([0-9]*\).*/\1/p' <<<"$results" | sort -u | wc -l)"
 if [[ "$widths" -ne 1 ]]; then
     echo "the glyph changed the body's width across states:"

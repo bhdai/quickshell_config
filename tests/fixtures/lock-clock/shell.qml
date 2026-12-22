@@ -3,14 +3,9 @@ import QtQuick
 import qs.modules.lock
 
 /**
- * Builds the clock offscreen and walks it through four times, on a wide output and then on a
- * narrow one. There is no display to check a display-sized clock on, and what matters about
- * it is measurable rather than visual: that it is sized from the output it is composed on
- * with the tracking and leading applied, and that the string keeps its width as the digits
- * change.
- *
- * The clock sits in a window because a positioner only lays its children out on a polish
- * pass, and nothing polishes an item no window owns.
+ * Builds the clock offscreen and walks it through four times on a wide and a narrow output. It
+ * sits in a window because a positioner only lays out its children on a polish pass, and an
+ * item no window owns is never polished.
  */
 ShellRoot {
     FloatingWindow {
@@ -28,8 +23,8 @@ ShellRoot {
             interval: 500
             running: true
             onTriggered: {
-                // Assigning to the time's text drops its binding to the clock service, which
-                // is what the walk needs: four different minutes out of a half-second run.
+                // Assigning the text drops its binding to the clock service, so the walk can
+                // set the time.
                 const time = clock.children[0];
                 const date = clock.children[1];
 

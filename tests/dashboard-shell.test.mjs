@@ -14,8 +14,8 @@ const dashTabBar = read(dashboardDir, "DashTabBar.qml");
 const calendarCard = read(dashboardDir, "CalendarCard.qml");
 const weather = read(repoRoot, "services", "Weather.qml");
 
-// `qs ipc call` cannot distinguish a missing target from a handler that failed, so scripts
-// have nothing to read but what the handler returns.
+// `qs ipc call` cannot distinguish a missing target from a handler that failed, so scripts rely
+// on what the handler returns.
 test("every dashboard IPC handler answers with a string", () => {
     const [handler] = blocks(dashboard, "IpcHandler");
 
@@ -51,8 +51,7 @@ test("the calendar alias is canonical before open changes state or answers", () 
     assert.ok(selection < response, "open() answers before selecting the canonical destination");
 });
 
-// Identity and presentation share one ordered model, but the key is never recovered from
-// label text. A presentation rename therefore cannot move the IPC surface.
+// Keys are never derived from label text, so renaming a label cannot change the IPC surface.
 test("destination keys are ordered independently of their labels", () => {
     assert.match(dashboard, /readonly property var tabs: \[\s*\{ key: "dashboard", label: "Dashboard", icon: "dashboard" \},\s*\{ key: "wallpaper", label: "Wallpaper", icon: "wallpaper" \},\s*\{ key: "performance", label: "Performance", icon: "speed" \}\s*\]/);
     assert.match(dashboard, /function knows\(tab: string\): bool \{\s*return root\.tabs\.some\(destination => destination\.key === tab\);/);
@@ -92,15 +91,14 @@ test("the bar clock drives the one dashboard rather than owning a popup", () => 
 
     const [, id] = bar.match(/Dashboard \{\s*id: (\w+)\s*\}/) ?? [];
     assert.ok(id, "the bar does not declare one Dashboard");
-    // An object's own scope wins over the file's ids, so an id matching the property name
-    // makes `dashboard: dashboard` bind the widget to itself and hold null. That is a
-    // binding-loop warning and five throwing bindings, not a load failure, so nothing else
-    // in the suite would notice.
+    // An object's own scope wins over the file's ids, so an id matching the property name makes
+    // `dashboard: dashboard` bind the widget to itself and hold null. That only logs warnings,
+    // so nothing else in the suite would notice.
     assert.notEqual(id, "dashboard", "the Dashboard id shadows TimeWidget's own property");
     assert.match(bar, new RegExp(`TimeWidget \\{\\s*dashboard: ${id}\\s*\\}`));
 });
 
-// The bar already shows the time the click came from, so the popup no longer repeats it.
+// The bar already shows the time next to the popup.
 test("the duplicated clock is gone and uptime moved to the battery readout", () => {
     assert.doesNotMatch(calendarCard, /Time\.hoursMinutes/);
     assert.doesNotMatch(calendarCard, /Time\.uptime/);
@@ -115,8 +113,8 @@ test("a day cell is a ripple and nothing else", () => {
     assert.doesNotMatch(cell, /selected/i);
 });
 
-// Visibility-gating it would let the grid above move by 28px on every month navigation,
-// against a card that cannot change height.
+// Gating `visible` would shift the grid above by 28px on month navigation, in a card of fixed
+// height.
 test("the Today control keeps its row while it is inactive", () => {
     const today = blocks(calendarCard, "RippleButton").find(block => block.includes("id: todayButton"));
     assert.ok(today, "the calendar has no Today control");
@@ -130,8 +128,8 @@ test("the Today control keeps its row while it is inactive", () => {
 test("the request asks for exactly what the card shows, for one day, with no hourly data", () => {
     const [request] = weather.match(/const url = [\s\S]*?;\n/);
 
-    // uv_index rides in `current`, not as the daily uv_index_max: the max is the solar-noon
-    // peak, which left the tile reading the afternoon's number long after dark.
+    // uv_index comes from `current` because the daily uv_index_max is the solar-noon peak,
+    // which would still be showing after dark.
     assert.match(request, /current=temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,uv_index/);
     assert.match(request, /daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset/);
     assert.match(request, /forecast_days=1/);
@@ -166,7 +164,6 @@ test("readings are typed numbers and dates, not unit-bearing strings", () => {
         assert.match(weather, declaration);
 });
 
-// Presentation policy lives in the tested library; the service is lifecycle only.
 test("the service maps nothing the format library already maps", () => {
     assert.match(weather, /import "weather_format\.js" as WeatherFormat/);
     for (const gone of ["getWmoDescription", "getWeatherIcon", "°C", "km/h"])
@@ -178,7 +175,7 @@ test("the location is two named numbers with no configuration surface around the
     assert.match(weather, /readonly property real longitude: 105\.8042/);
     assert.doesNotMatch(weather, /property string city/);
 
-    // The WHY the coordinates need, since a bare pair of numbers says none of it.
+    // The coordinates need an explanation beside them.
     const [preamble] = weather.match(/\/\/ Hanoi\.[\s\S]*?readonly property real latitude/);
     assert.match(preamble, /timezone=auto/);
 });

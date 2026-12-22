@@ -15,9 +15,8 @@ const networkCard = read(dashboardDir, "NetworkCard.qml");
 const storageCard = read(dashboardDir, "StorageCard.qml");
 const plot = read(dashboardDir, "TimeseriesPlot.qml");
 
-// The pane is a fixed canvas divided between cards, so where a card sits is a fact about
-// the destination rather than about the card. Written inline, four cards' worth of these
-// numbers could no longer be shown to add up to the pane.
+// The pane is a fixed canvas divided between cards, so the rectangles live together in the
+// metrics module, where they can be checked to add up.
 test("a card is placed at the rectangle the metrics module names for it", () => {
     for (const [type, name] of [["CpuCard", "cpu"], ["MemoryCard", "memory"], ["NetworkCard", "network"], ["StorageCard", "storage"]]) {
         const [placement] = blocks(pane, type);
@@ -47,8 +46,7 @@ test("the CPU card leads with the current aggregate usage", () => {
     assert.match(cpuCard, /text: Math\.round\(ResourceUsage\.cpuUsage \* 100\)/);
 });
 
-// A card that reported 0°C on a machine with no readable sensor would be indistinguishable
-// from a cold one, and a threshold it cannot read is not one it may state.
+// 0°C on a machine with no readable sensor would be indistinguishable from a cold one.
 test("an unavailable temperature is an em dash with no threshold beside it", () => {
     assert.match(cpuCard, /temperatureAvailable: ResourceUsage\.cpuTemperature !== null/);
     assert.match(cpuCard, /temperatureText: root\.temperatureAvailable \? `\$\{ResourceUsage\.cpuTemperature\}°C` : "—"/);
@@ -58,29 +56,24 @@ test("an unavailable temperature is an em dash with no threshold beside it", () 
     assert.match(criticalLine, /visible: root\.criticalText !== ""/);
 });
 
-// Degrees and percent share no scale. A second line for temperature would make the plot's
-// vertical axis mean whichever of the two the reader guessed at.
+// Degrees and percent share no scale, so a second line would make the vertical axis ambiguous.
 test("temperature is a reading beside the plot rather than a series on it", () => {
     const [series] = blocks(cpuCard, "TimeseriesPlot");
 
     assert.match(series, /primaryRole: "cpuUsage"/);
     assert.doesNotMatch(series, /secondaryRole/);
     assert.doesNotMatch(series, /cpuTemperature/);
-    // The ceiling is the machine fully busy, and it never moves.
     assert.match(series, /maximum: 1\b/);
     assert.doesNotMatch(series, /ceilingLabel/);
 });
 
-// A percentage on a machine the reader does not know the size of says how full it is without
-// saying how much that is.
 test("the memory card leads with the RAM percentage against the capacity behind it", () => {
     assert.match(memoryCard, /symbol: "memory"/);
     assert.match(memoryCard, /text: Math\.round\(ResourceUsage\.memoryUsedPercentage \* 100\)/);
     assert.match(memoryCard, /ResourceUsage\.memoryUsedString.*ResourceUsage\.memoryTotalString/);
 });
 
-// The machine reaching past RAM is one movement. Swap on a card of its own would put the
-// cause and the consequence side by side and leave the reader to line up their timelines.
+// Swap on its own card would leave the reader to line up two timelines.
 test("swap is a second reading on the memory card", () => {
     assert.match(memoryCard, /ResourceUsage\.swapUsedString.*ResourceUsage\.swapTotalString/);
 
@@ -89,8 +82,6 @@ test("swap is a second reading on the memory card", () => {
     assert.match(series, /secondaryRole: root\.swapConfigured \? "swapUsedPercentage" : ""/);
 });
 
-// Zero of a resource that does not exist is a reading about nothing, and a machine without
-// swap is not a degraded version of one that has it.
 test("with no swap configured its reading and its series are both omitted", () => {
     assert.match(memoryCard, /readonly property bool swapConfigured: ResourceUsage\.swapTotal > 0/);
 
@@ -100,13 +91,10 @@ test("with no swap configured its reading and its series are both omitted", () =
     const [series] = blocks(memoryCard, "TimeseriesPlot");
     assert.match(series, /secondaryKey: root\.swapConfigured \? "Swap" : ""/);
 
-    // The card's rectangle is the pane's to name, so nothing about its size follows from
-    // whether swap is there.
+    // The pane names the card's size, so it must not depend on whether swap exists.
     assert.doesNotMatch(memoryCard, /^\s*(width|height|implicitWidth|implicitHeight):/m);
 });
 
-// Two metrics on one plot only mean anything against each other if they are on one scale, and
-// a line is only identifiable if its key carries its own colour.
 test("RAM and swap share a fixed full-scale plot and their colours", () => {
     const [series] = blocks(memoryCard, "TimeseriesPlot");
 
@@ -117,15 +105,11 @@ test("RAM and swap share a fixed full-scale plot and their colours", () => {
     assert.match(series, /primaryKey: "RAM"/);
 });
 
-// Neither direction is the one the other is read against: a download buried under an upload
-// or beside it in smaller type would make the card an answer to only one of the two questions
-// a reader opens it with.
+// Neither direction may be buried under the other or set in smaller type.
 test("both directions are the network card's headline", () => {
     assert.match(networkCard, /symbol: "network_check"/);
 
-    // One component used twice, so the two directions cannot drift into different weights:
-    // what differs between them is which way the arrow points, which colour role carries it,
-    // and the rate itself.
+    // One component used twice keeps the two directions at the same weight.
     const [download, upload] = blocks(networkCard, "DirectionReading");
     assert.match(download, /arrow: "arrow_downward"/);
     assert.match(download, /rate: ResourceUsage\.formatRate\(ResourceUsage\.downloadBytesPerSecond\)/);
@@ -135,8 +119,6 @@ test("both directions are the network card's headline", () => {
     assert.match(upload, /container: Appearance\.colors\.colTertiaryContainer/);
 });
 
-// A direction is a thing on this card, not a line of text about one: the chip is what makes
-// the pair read as two flows, and it is where the card spends its one piece of shape.
 test("each direction is carried by a chip in its own colour role", () => {
     const [reading] = blocks(networkCard, "component DirectionReading: Row");
     const [chip] = blocks(reading, "Rectangle");
@@ -145,15 +127,15 @@ test("each direction is carried by a chip in its own colour role", () => {
     assert.match(chip, /implicitWidth: root\.chipSize/);
     assert.match(chip, /color: reading\.container/);
 
-    // On-container against container is the pairing the palette guarantees legible. The line
-    // colour on its own container fill would be a fresh contrast gamble on every wallpaper.
+    // The palette guarantees on-container against container is legible. The line colour on its
+    // own container fill would depend on the wallpaper.
     const [glyph] = blocks(chip, "MaterialSymbol");
     assert.match(glyph, /color: reading\.onContainer/);
     assert.match(glyph, /fill: 1/);
 });
 
-// Two current readings where the CPU card has one, and a plot that is the point of the
-// destination: a single-figure headline's size twice over would take the height off the plot.
+// The card has two current readings, and a single-figure headline's size twice over would take
+// the height off the plot.
 test("the current rates are stated quietly enough to leave room for the plot", () => {
     const size = Number(/readonly property int rateSize: (\d+)/.exec(networkCard)[1]);
     assert.ok(size < 36, `current rate at ${size}px is the size of a single-figure headline`);
@@ -164,31 +146,29 @@ test("the current rates are stated quietly enough to leave room for the plot", (
     assert.match(rate, /font\.weight: Font\.DemiBold/);
     assert.match(rate, /color: Appearance\.colors\.colOnLayer2/);
 
-    // The rate sits in a fixed column, so a number that changes width every second does not
-    // shuffle the upload chip sideways beside it.
+    // A fixed column, so a rate that changes width every second does not shift the upload chip
+    // beside it.
     assert.match(rate, /width: Math\.max\(implicitWidth, rateColumn\.width\)/);
     const [column] = blocks(networkCard, "TextMetrics");
     assert.match(column, /text: "1023\.9 KiB\/s"/);
     assert.match(column, /font\.pixelSize: root\.rateSize/);
 });
 
-// The peak belongs to the minute the plot draws, so it is stated on that minute's own keys —
-// and the keys say which series each number is about by being that series' key.
 test("each direction's peak is stated on the key of its line", () => {
     const [series] = blocks(networkCard, "TimeseriesPlot");
 
     assert.match(series, /primaryValue: ResourceUsage\.formatRate\(root\.downloadPeak\)/);
     assert.match(series, /secondaryValue: ResourceUsage\.formatRate\(root\.uploadPeak\)/);
 
-    // Both peaks come off the same pass over the window that chooses the shared scale, so the
-    // number stated and the number scaled to cannot disagree.
+    // Both peaks come from the same pass that chooses the shared scale, so the stated number
+    // and the scale cannot disagree.
     const [update] = blocks(networkCard, "function updateWindow(): void");
     assert.match(update, /root\.downloadPeak = Ceiling\.peakRate\(download\)/);
     assert.match(update, /root\.uploadPeak = Ceiling\.peakRate\(upload\)/);
 });
 
-// The counters are the one reading here that is not about the last minute. Left unqualified
-// beside readings that are, they would be taken for more of the same.
+// Every other reading is about the last minute, so an unlabelled counter would be taken for one
+// of those.
 test("the counters since boot are named for their own window and kept quiet", () => {
     const [counters] = blocks(networkCard, "Column");
 
@@ -200,15 +180,12 @@ test("the counters since boot are named for their own window and kept quiet", ()
     const [counter] = blocks(networkCard, "component Counter: Text");
     assert.match(counter, /font\.pixelSize: Appearance\.font\.pixelSize\.small/);
 
-    // Arrows from the same font the chips draw from, rather than text arrows a body font may
-    // have no glyph for.
+    // Arrows come from the icon font because a body font may have no glyph for them.
     const [arrow] = blocks(networkCard, "component CounterArrow: MaterialSymbol");
     assert.match(arrow, /color: Appearance\.colors\.colSubtext/);
 });
 
-// The card reports three different windows. Naming the window on every reading is what turned
-// an earlier draft into a table of qualifiers: "peak" twice, "since boot" twice, on four
-// numbers. Each window is named once, at the place that already owns it.
+// The card reports three windows, and qualifying every number would bury the readings.
 test("each window the card reports is named exactly once", () => {
     const shown = [...networkCard.matchAll(/^\s*(?:text|rate|value|primaryValue|secondaryValue|windowLabel):.*$/gm)]
         .flatMap(line => [...line[0].matchAll(/"([^"]*)"/g)].map(literal => literal[1]));
@@ -217,26 +194,24 @@ test("each window the card reports is named exactly once", () => {
     assert.deepEqual(shown.filter(text => /boot/i.test(text)), ["Since boot"]);
 });
 
-// An interface appearing or going away resets the counters the rate is a delta of. The
-// direction that lost its baseline has no reading until the next one, and substituting a zero
-// would draw a topology change as traffic stopping.
+// An interface appearing or going away resets the counters. Substituting a zero until the next
+// reading would draw a topology change as traffic stopping.
 test("a rebaselining direction reads as an em dash without disturbing its history", () => {
-    // `ResourceUsage` publishes null for that direction and the service's own formatter is
-    // what turns null into an em dash — the card does not get to decide on a stand-in.
+    // The service publishes null for that direction and its own formatter turns null into an em
+    // dash.
     assert.match(networkCard, /rate: ResourceUsage\.formatRate\(ResourceUsage\.downloadBytesPerSecond\)/);
     assert.doesNotMatch(networkCard, /\|\| 0|\?\? 0/);
 
-    // The row it wrote is NaN, which is a break in the line rather than a reason to throw
-    // away the minute either direction already has.
+    // The row it wrote is NaN, which breaks the line, so there is no reason to discard the
+    // history.
     assert.doesNotMatch(networkCard, /clearHistory|history\.clear/);
     const [series] = blocks(networkCard, "TimeseriesPlot");
     assert.match(series, /primaryRole: "downloadBytesPerSecond"/);
     assert.match(series, /secondaryRole: "uploadBytesPerSecond"/);
 });
 
-// Throughput has no capacity to be plotted against, so the scale comes from the traffic — and
-// a scale that moves is a way for the card to lie, because a rescale and a change in traffic
-// draw the same movement. Stating the ceiling is what separates them.
+// Throughput has no fixed capacity, so the scale follows the traffic. A rescale and a change in
+// traffic draw the same movement, and stating the ceiling separates them.
 test("both series share one damped ceiling, and the card says what it is", () => {
     assert.match(networkCard, /property real ceiling: Ceiling\.FLOOR_BYTES_PER_SECOND/);
     assert.match(networkCard, /Ceiling\.settleCeiling\(root\.ceiling, Ceiling\.ceilingTarget\(root\.downloadPeak, root\.uploadPeak\)\)/);
@@ -250,8 +225,6 @@ test("both series share one damped ceiling, and the card says what it is", () =>
     assert.match(connections, /function onHistoryUpdated\(\): void \{\s*root\.updateWindow\(\);/);
 });
 
-// The gauge, the figure and the capacity are one reading stated three ways, which is the
-// whole card: shape for the glance, percentage for the reading, bytes for the decision.
 test("the storage card states root occupancy as a gauge over a percentage", () => {
     assert.match(storageCard, /symbol: "hard_drive"/);
     assert.match(storageCard, /title: "Storage"/);
@@ -260,31 +233,26 @@ test("the storage card states root occupancy as a gauge over a percentage", () =
     assert.match(storageCard, /text: `of \$\{ResourceUsage\.formatBytes\(ResourceUsage\.diskTotalBytes\)\}`/);
 });
 
-// A number that moves on the scale of hours dressed up as a timeseries would draw a flat
-// line and claim it was worth watching, and the mount is not the reader's to choose.
+// Disk usage moves on the scale of hours, so a timeseries would only draw a flat line.
 test("the storage card carries no plot and no mount selector", () => {
     assert.doesNotMatch(storageCard, /TimeseriesPlot|PlotKey|ResourceUsage\.history/);
     assert.doesNotMatch(storageCard, /MouseArea|RippleButton|GroupButton|ComboBox|Repeater/);
 });
 
-// One mount, named, so the figure is not read as the machine's whole disk.
+// Named so the figure is not read as the machine's whole disk.
 test("the filesystem the card reports on is named as root", () => {
     assert.match(storageCard, /text: "Root filesystem"/);
 });
 
-// The arc and the percentage encode the same reading, so the card spends its one identity
-// colour on the arc and leaves the figure in the ordinary reading colour the other cards use.
 test("occupancy is drawn in the card's own colour against the room it has left", () => {
     const [track, active] = blocks(storageCard, "ShapePath");
 
-    // Its ordinary colour. What the arc does when the filesystem is nearly full is warning
-    // state, pinned in `warning-state.test.mjs` along with the rest of that contract.
+    // The nearly-full state is pinned in `warning-state.test.mjs`.
     assert.match(active, /strokeColor: .*Appearance\.colors\.colSecondary\b/);
     assert.match(active, /sweepAngle: root\.arcs\.activeSweep/);
     assert.match(track, /strokeColor: Appearance\.colors\.colSecondaryContainer/);
     assert.match(track, /sweepAngle: root\.arcs\.trackSweep/);
-    // Material 3's break between the indicator and the track, and the rounded ends that go
-    // with it: without the gap the pair reads as one ring in two colours.
+    // Without Material 3's gap the pair reads as one ring in two colours.
     assert.match(track, /startAngle: root\.arcs\.trackStartAngle/);
     for (const path of [track, active])
         assert.match(path, /capStyle: ShapePath\.RoundCap/);
@@ -296,16 +264,14 @@ test("occupancy is drawn in the card's own colour against the room it has left",
 
 test("the gauge's geometry comes from the pure module rather than the card", () => {
     assert.match(storageCard, /import "storage_gauge\.js" as Gauge/);
-    // The stroke goes in because the round caps spend it: the geometry cannot leave a 4px
-    // break showing without knowing how much paint sits past each arc's end.
+    // The round caps extend past each arc's end, so the geometry needs the stroke to leave a
+    // visible break.
     assert.match(storageCard, /Gauge\.occupancyArcs\(root\.shownOccupancy, root\.gaugeRadius, root\.gaugeStroke\)/);
     assert.match(storageCard, /startAngle: Gauge\.START_ANGLE/);
     assert.doesNotMatch(storageCard, /270|135/);
 });
 
-// The pane is destroyed at rest, so this is what the card does on every arrival rather than
-// once a session. The overshooting curve is the wrong one here: an arc that ran past its
-// reading would report a fuller disk than the machine has, however briefly.
+// An overshooting curve would briefly report a fuller disk than the machine has.
 test("the gauge sweeps up to its reading when the destination opens", () => {
     assert.match(storageCard, /property real revealed: 0/);
     assert.match(storageCard, /Component\.onCompleted: root\.revealed = 1/);
@@ -315,8 +281,7 @@ test("the gauge sweeps up to its reading when the destination opens", () => {
     assert.match(reveal, /easing\.bezierCurve: Appearance\.animation\.expressiveEffects/);
 });
 
-// Free space is not the total less the used — a filesystem holds blocks back that nothing
-// here can spend — so it is the one number on this card that is not the gauge restated.
+// Free space is not the total less the used, because a filesystem holds blocks in reserve.
 test("the space left is stated as its own reading", () => {
     assert.match(storageCard, /text: `\$\{ResourceUsage\.formatBytes\(ResourceUsage\.diskAvailableBytes\)\} free`/);
 
@@ -337,13 +302,11 @@ test("a moving ceiling is stated where it does not compete with the lines", () =
     assert.match(label, /anchors\.right: parent\.right/);
     assert.match(label, /font\.pixelSize: Appearance\.font\.pixelSize\.smallest/);
     assert.match(label, /color: Appearance\.colors\.colSubtext/);
-    // Nothing to state on a plot whose ceiling is a fixed 100%.
+    // A plot with a fixed 100% ceiling has nothing to state.
     assert.match(label, /visible: !root\.collecting && root\.ceilingLabel !== ""/);
 });
 
-// Spec #150 ruled out network totals; they are here because the shell's owner asked for them
-// after seeing the card. Pinned as the exact set the card reads, so the readings on it stay a
-// decision rather than a drift, and so the departure from the spec is visible from the tests.
+// Pinned as an exact set so that readings are added to the card deliberately.
 test("the network card reads current rates, their history, and the boot counters", () => {
     const referenced = [...new Set(networkCard.match(/ResourceUsage\.\w+/g))].sort();
 
@@ -367,8 +330,8 @@ test("download and upload keep one colour between their line and their key", () 
     assert.match(series, /secondaryKey: "Upload"/);
 });
 
-// The ring rolls at capacity, so its count stops changing while its contents do not. Nothing
-// else the plot can watch says a sample has arrived.
+// The ring rolls at capacity, so its count stops changing while its contents do not. Only this
+// signal says a sample has arrived.
 test("the plot rebuilds on a new sample and not on a clock", () => {
     const [connections] = blocks(plot, "Connections");
 
@@ -388,8 +351,8 @@ test("the plot draws nothing until there are two samples to draw a line between"
     assert.match(shape, /visible: !root\.collecting/);
 });
 
-// The scale arrives from the caller. A renderer that inferred its own would rescale under
-// the reader, leaving a rise in the line to mean either more of the metric or less headroom.
+// A renderer that inferred its own scale would leave a rise in the line meaning either more of
+// the metric or less headroom.
 test("the plot never infers its own vertical scale", () => {
     assert.match(plot, /property real maximum: 1/);
     assert.doesNotMatch(plot, /Math\.max\(\.\.\./);
@@ -398,9 +361,8 @@ test("the plot never infers its own vertical scale", () => {
     assert.match(rebuild, /Plot\.seriesSegments\(root\.readSeries\(root\.primaryRole\), root\.maximum,/);
 });
 
-// The fill is what makes the primary the plot's subject, so it is not conditional on what
-// else is drawn. Only the primary gets it: two filled series would each hide the other where
-// they cross, and the second is told apart by its stroke instead.
+// Two filled series would hide each other where they cross, so the secondary is told apart by
+// its stroke.
 test("the primary series is always filled and the secondary never is", () => {
     assert.doesNotMatch(plot, /property bool filled/);
 
@@ -409,8 +371,8 @@ test("the primary series is always filled and the secondary never is", () => {
     assert.doesNotMatch(rebuild, /secondaryAreas/);
 });
 
-// A bare stroke beside a filled one reads as a line that failed to draw, and round caps at
-// this pattern would close the gaps that carry the distinction.
+// A bare stroke beside a filled one reads as a line that failed to draw, and round caps would
+// close the gaps in the dashes.
 test("the secondary line is dashed and flat-capped, and its key says so", () => {
     const [area, primary, secondary] = blocks(plot, "ShapePath");
 
@@ -421,15 +383,13 @@ test("the secondary line is dashed and flat-capped, and its key says so", () => 
     assert.match(secondary, /capStyle: ShapePath\.FlatCap/);
     assert.match(primary, /capStyle: ShapePath\.RoundCap/);
 
-    // Both lines keep one weight: the fill and the pattern already say which is which.
     assert.deepEqual([primary, secondary].map(path => /strokeWidth: (\S+)/.exec(path)[1]), ["root.strokeWidth", "root.strokeWidth"]);
 
     const keys = blocks(plot, "PlotKey");
     assert.deepEqual(keys.map(key => /dashed: true/.test(key)), [false, true]);
 });
 
-// A key that named its series in the card's foreground colour would need a legend of its
-// own to say which line it meant.
+// A key in the card's foreground colour would need a legend of its own.
 test("the plot states the window it covers and names its lines in their own colours", () => {
     assert.match(plot, /property string windowLabel: "Last 60 seconds"/);
     assert.match(plot, /text: root\.windowLabel/);
@@ -439,8 +399,7 @@ test("the plot states the window it covers and names its lines in their own colo
     assert.deepEqual(keys.map(key => /value: (root\.\w+)/.exec(key)[1]), ["root.primaryValue", "root.secondaryValue"]);
 });
 
-// A number on a key is about that key's series and no other window than the one the legend
-// states. A key that had to name its own window would repeat that name on every line.
+// The legend states the window once, so keys do not repeat it.
 test("a key may carry a value, and the legend is what dates it", () => {
     const plotKey = read(dashboardDir, "PlotKey.qml");
 

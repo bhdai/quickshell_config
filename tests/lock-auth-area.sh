@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
-# The password prompt is built only when a lock is raised, and its failure treatments only
-# when authentication has already failed, so nothing else in CI ever constructs them. This
-# builds the prompt offscreen and walks it through all six states.
+# The smoke run never raises a lock, so nothing else in CI builds the password prompt. This
+# walks it offscreen through all six states.
 
 set -euo pipefail
 
@@ -15,9 +14,8 @@ trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$test_dir/config/modules/lock" "$test_dir/runtime"
 chmod 700 "$test_dir/runtime"
 
-# An `import qs.<dir>` compiles every file in that directory, so the tree holds the prompt
-# and what it imports and nothing else. The rest of the lock module pulls in the layer-shell
-# surface, which cannot be built with no Wayland session to build it on.
+# An `import qs.<dir>` compiles every file in that directory, and the rest of the lock module
+# holds a layer-shell surface, which cannot be built without a Wayland session.
 ln -s "$repo_root/modules/common" "$test_dir/config/modules/common"
 ln -s "$repo_root/modules/lock/LockAuthArea.qml" "$test_dir/config/modules/lock/LockAuthArea.qml"
 ln -s "$repo_root/modules/lock/LockAuth.js" "$test_dir/config/modules/lock/LockAuth.js"
@@ -38,10 +36,8 @@ if ! results="$(grep -o 'LOCK_AUTH_AREA .*' "$test_dir/quickshell.log")"; then
     exit 1
 fi
 
-# A binding that throws still leaves the object standing and the walk still logs, so the
-# treatments below would all look right while the field rendered nothing. The IPC socket is
-# not one of ours: quickshell fails to bind it when the runtime path is long, which says
-# nothing about the QML.
+# A binding that throws still lets the walk log, so errors have to be looked for. The IPC socket
+# is excluded because quickshell fails to bind it when the runtime path is long.
 if grep -v 'quickshell\.ipc' "$test_dir/quickshell.log" | grep -qE 'ERROR|TypeError|ReferenceError|Unable to assign'; then
     cat "$test_dir/quickshell.log"
     echo "The password prompt loaded with errors"
@@ -58,8 +54,6 @@ read_field() {
     sed -n "s/.*step=$1 .*\<$2=\([^ ]*\).*/\1/p" <<<"$results"
 }
 
-# Each state is reached through the properties the surface actually binds, so this is the
-# mapping as wired rather than as unit-tested.
 for expected in idle:idle typing:typing authenticating:authenticating rejected:rejected maxTries:tooManyAttempts unavailable:unavailable; do
     step="${expected%%:*}"
     state="${expected##*:}"
@@ -70,8 +64,7 @@ for expected in idle:idle typing:typing authenticating:authenticating rejected:r
     fi
 done
 
-# The three failures call for three different actions, so they must not be three renderings
-# of the same treatment.
+# The three failures call for different actions from the user, so they must look different.
 looks="$(grep -E 'step=(rejected|maxTries|unavailable) ' <<<"$results" | sed -n 's/.*\(tone=.*\)$/\1/p')"
 if [[ "$(sort -u <<<"$looks" | wc -l)" -ne 3 ]]; then
     echo "$results"

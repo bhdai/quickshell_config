@@ -3,16 +3,10 @@ import QtQuick
 import qs.modules.bar
 
 /**
- * The real indicator, offscreen, against whatever Hyprland is running.
- *
- * Nothing is drawn on any screen and nothing is dispatched from here: the harness opens a
- * window on an empty workspace from outside, and this reports what that did to the row. The
- * question is whether the slots that were already there survive the row growing — a Repeater
- * over an array model rebuilds all of them when the array's length changes, and a rebuilt
- * slot restarts its entry fade, which is the whole row blinking.
- *
- * Sampling rather than measuring once: the fade is 200 ms and a single late reading would
- * miss it entirely.
+ * Runs the real indicator offscreen against the running Hyprland while the harness opens a
+ * window on an empty workspace, and reports whether the existing slots survive the row growing.
+ * It samples repeatedly because the 200 ms entry fade of a rebuilt slot could fall between
+ * single readings.
  */
 ShellRoot {
     id: root
@@ -20,15 +14,15 @@ ShellRoot {
     WorkspaceIndicator {
         id: indicator
 
-        // Held off the origin: the offscreen platform parks a synthetic cursor at 0,0, and a
-        // widget under it reads as permanently hovered.
+        // Held off the origin because the offscreen platform parks a synthetic cursor at 0,0,
+        // which would leave the widget permanently hovered.
         x: 200
         y: 40
         screen: Quickshell.screens[0]
     }
 
-    // Slots past the row's end are built and kept, so shown-ness is what counts. The pill is
-    // wider than a dot and the Repeater itself has no width.
+    // Slots past the row's end are built and kept, so `visible` is what counts. The width
+    // filter excludes the pill and the Repeater.
     function slots(): var {
         const row = indicator.children[0];
         const found = [];
@@ -48,9 +42,8 @@ ShellRoot {
         running: true
         onTriggered: {
             const settled = root.slots();
-            // Stamps identity onto the objects themselves. A rebuilt delegate is a new
-            // QObject with an empty objectName, which is unambiguous in a way that comparing
-            // JS references to possibly-destroyed objects is not.
+            // A rebuilt delegate is a new QObject with an empty objectName. Comparing JS
+            // references to possibly destroyed objects would be ambiguous.
             for (let i = 0; i < settled.length; ++i)
                 settled[i].objectName = `stamped-${i}`;
 

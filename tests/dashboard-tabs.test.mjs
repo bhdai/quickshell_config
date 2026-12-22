@@ -11,16 +11,15 @@ const dashboard = read(dashboardDir, "Dashboard.qml");
 const tabBar = read(dashboardDir, "DashTabBar.qml");
 const card = read(dashboardDir, "DashboardCard.qml");
 
-// The icon is presentation, and it travels with the label in the one ordered model the tab
-// bar reads. A destination that named no icon would draw an empty line above its label.
+// A destination without an icon would draw an empty line above its label.
 test("every destination names the symbol drawn above its label", () => {
     assert.match(dashboard, /\{ key: "dashboard", label: "Dashboard", icon: "dashboard" \}/);
     assert.match(dashboard, /\{ key: "wallpaper", label: "Wallpaper", icon: "wallpaper" \}/);
     assert.match(dashboard, /\{ key: "performance", label: "Performance", icon: "speed" \}/);
 });
 
-// The label stays at `small` deliberately. `smaller` would fit, but the indicator hugs the
-// wider of the two lines, so a 12px label would narrow it on every tab.
+// The indicator hugs the wider of the two lines, so a 12px label (`smaller`) would narrow it on
+// every tab.
 test("a tab is a 24px symbol over a label at the small size", () => {
     const [icon] = blocks(tabBar, "MaterialSymbol");
     const [label] = blocks(tabBar, "Text");
@@ -31,10 +30,8 @@ test("a tab is a 24px symbol over a label at the small size", () => {
     assert.match(label, /font\.pixelSize: Appearance\.font\.pixelSize\.small\b/);
 });
 
-// The whole cell is the hover target, so the whole cell is what lights up. Measured on the
-// desktop: a state layer that hugged only the two lines lit from anywhere in the tab, which
-// reads as the wrong shape responding. What the ripple leaves behind is a colour transition,
-// not a spread from wherever the pointer entered.
+// The whole cell is the hover target, so a state layer that hugged only the two lines would
+// light up from outside its own shape.
 test("the state layer is the tab the pointer is actually over", () => {
     const [pill] = blocks(tabBar, "Rectangle");
 
@@ -46,8 +43,7 @@ test("the state layer is the tab the pointer is actually over", () => {
     assert.doesNotMatch(tabBar, /RippleButton|ripple/i);
 });
 
-// The icon fills as its destination becomes current, over the same clock as the colour it is
-// filling into, so the two read as one change of state rather than two.
+// The icon and the colour share one clock so they read as a single change of state.
 test("becoming current fills the icon and takes both lines to the accent", () => {
     const [icon] = blocks(tabBar, "MaterialSymbol");
     const [label] = blocks(tabBar, "Text");
@@ -65,8 +61,6 @@ test("becoming current fills the icon and takes both lines to the accent", () =>
     }
 });
 
-// The cell a tab was laid into is not the shape a reader sees, and the two lines are not the
-// same width as each other. What the indicator may read is the wider of the two.
 test("the indicator hugs the wider of the two lines", () => {
     const [delegate] = blocks(tabBar, "delegate: Item");
 
@@ -76,10 +70,9 @@ test("the indicator hugs the wider of the two lines", () => {
     assert.doesNotMatch(tabBar, /labelWidth|labelX/);
 });
 
-// A Behavior's NumberAnimation restarts from wherever it currently is every time its target
-// moves, so an indicator aimed at geometry that is itself animating is re-pinned on every
-// frame of the card's resize and only sets off once the card has already settled. The width
-// the indicator is placed over has to be the one the card is travelling to.
+// A NumberAnimation in a Behavior restarts whenever its target moves, so an indicator aimed at
+// animating geometry only sets off once the card has settled. It has to use the width the card
+// is travelling to.
 test("the card publishes the width it is travelling to, ahead of the Behavior", () => {
     assert.match(card, /readonly property real settledWidth: Metrics\.cardWidth\(Metrics\.CANVAS\[transitionState\.destination\]\.width\)/);
     assert.match(card, /implicitWidth: root\.settledWidth\b/);
@@ -88,8 +81,6 @@ test("the card publishes the width it is travelling to, ahead of the Behavior", 
     assert.match(bar, /settledBarWidth: root\.settledWidth - 2 \* Metrics\.PAD/);
 });
 
-// The same stride idiom the workspace indicator is built from: a position is arithmetic from
-// an index and a width that does not move, so the slide is one movement on one clock.
 test("the indicator is placed by index arithmetic over the settled width", () => {
     assert.match(tabBar, /required property real settledBarWidth\b/);
     assert.match(tabBar, /readonly property int currentIndex: root\.tabs\.findIndex\(tab => tab\.key === root\.current\)/);
@@ -99,9 +90,8 @@ test("the indicator is placed by index arithmetic over the settled width", () =>
     assert.match(indicator, /readonly property real targetX: stride \* root\.currentIndex \+ \(stride - targetWidth\) \/ 2/);
 });
 
-// The one geometry the indicator may still read mid-move is the delegate's own content width,
-// which is what its two lines drew and never depends on the cell they were laid into. A
-// position published by the delegate is a laid-out one, and travels while the card resizes.
+// A laid-out position travels while the card resizes. The delegate's content width does not
+// depend on its cell, so it is the only geometry the indicator may read mid-move.
 test("the delegate publishes no laid-out position", () => {
     const [delegate] = blocks(tabBar, "delegate: Item");
 

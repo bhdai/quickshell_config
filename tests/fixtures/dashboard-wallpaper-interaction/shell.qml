@@ -83,9 +83,8 @@ ShellRoot {
                         return;
                     if (!root.require(!pane.gridFocused, "opening moved focus into the grid")
                             || !root.require(pane.focusedPath === "", "opening assigned a focused path")
-                            // The applied wallpaper is the last of eighteen, on the fifth row
-                            // of a pane that shows four. The pane is exactly its four rows,
-                            // so revealing the fifth scrolls by exactly one row pitch.
+                            // The applied wallpaper is on the fifth row of a pane that shows
+                            // exactly four, so revealing it scrolls by one row pitch.
                             || !root.require(pane.viewport.contentY === 108,
                                 `opening revealed contentY=${pane.viewport.contentY}, expected 108`))
                         return;

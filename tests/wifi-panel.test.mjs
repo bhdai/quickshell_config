@@ -5,9 +5,8 @@ import test from "node:test";
 
 import { blocks, read, rootType } from "./qml-source.mjs";
 
-// Like the Bluetooth panel's tests: nothing here renders (there is no display in CI), so these
-// pin the wiring the acceptance criteria name — which chrome the panel is built from, where its
-// order and icons come from, and that deep configuration still reaches the native editor.
+// CI has no display, so these tests pin the panel's wiring in the source rather than rendering
+// it.
 const repoRoot = path.dirname(path.dirname(new URL(import.meta.url).pathname));
 const detailPanel = path.join(repoRoot, "modules", "controlCenter", "detailPanel");
 const wifiNetwork = path.join(repoRoot, "modules", "controlCenter", "wifiNetwork");
@@ -19,7 +18,7 @@ function qmlFilesIn(directory) {
 }
 
 // The panel wraps the chrome rather than being it, so the detail subpage has something to slide
-// over — the same shape BluetoothPanel took for the same reason.
+// over.
 test("the Wi-Fi panel is the shared chrome, same as Bluetooth", () => {
     const source = read(wifiNetwork, "WiFiPanel.qml");
 
@@ -65,8 +64,7 @@ test("the connected network is a full-accent pill whose gear opens its detail su
 
     assert.match(source, /colBackground:\s*root\.connected\s*\?\s*Appearance\.colors\.colPrimary/);
     assert.match(source, /connected\s*\?\s*Appearance\.colors\.colOnPrimary/);
-    // The gear is the connected row's alone — the subpage describes a live connection, so there
-    // is nothing for it to show about a network the machine is not on.
+    // The subpage describes a live connection, so only the connected row has a gear.
     assert.match(source, /trailingVisible:\s*root\.connected/);
     assert.match(source, /signal openDetails/);
     assert.match(source, /onTrailingClicked:\s*root\.openDetails\(\)/);
@@ -105,8 +103,8 @@ test("order and signal icons come from the parse library", () => {
         assert.doesNotMatch(read(file), /strength\s*[<>]/, `${path.basename(file)} thresholds nothing itself`);
 });
 
-// The panel asks the service to open a network; resolving the profile behind an SSID is
-// nmcli's business and stays behind the service's Process.
+// Resolving the profile behind an SSID is nmcli's business and stays behind the service's
+// Process.
 test("the editor launch and its uuid lookup live in the service", () => {
     const service = read(repoRoot, "services", "Network.qml");
 
@@ -128,8 +126,8 @@ test("the subpage slides over the panel and swallows the input meant for it", ()
     assert.match(slide, /Behavior on x/);
     assert.match(slide, /onBack:\s*root\.detailOpen\s*=\s*false/);
 
-    // A Rectangle covers the panel visually but passes input straight through, so the rows
-    // behind the subpage would keep taking the hover and the click.
+    // A Rectangle passes input straight through, so without this the covered rows still take
+    // the hover and the click.
     const swallower = blocks(page, "MouseArea")[0];
     assert.ok(swallower, "the subpage has a MouseArea");
     assert.match(swallower, /anchors\.fill:\s*parent/);
@@ -137,9 +135,8 @@ test("the subpage slides over the panel and swallows the input meant for it", ()
     assert.match(swallower, /acceptedButtons:\s*Qt\.AllButtons/);
 });
 
-// The page is defined by the connection it describes, so losing that connection — by Forget, by
-// Disconnect, or by walking out of range — must take the page with it rather than leave it
-// reporting an address the machine no longer holds.
+// However the connection ends, the page must not keep reporting an address the machine no
+// longer holds.
 test("the subpage closes as soon as the connection it describes ends", () => {
     const panel = read(wifiNetwork, "WiFiPanel.qml");
     const guard = blocks(panel, "function onActiveChanged()")[0];
@@ -166,8 +163,8 @@ test("the subpage's actions and its editor all go through the service", () => {
     assert.match(page, /Network\.setAutoconnect\(/);
 });
 
-// The page holds the access point the panel handed it rather than reading Network.active, so a
-// disconnect does not gut its rows during the 300ms slide-out.
+// Reading Network.active would empty the page's rows during its 300ms slide-out after a
+// disconnect.
 test("the subpage reads the network it was handed, not the live active one", () => {
     const page = read(wifiNetwork, "WiFiNetworkDetailPage.qml");
 
@@ -176,8 +173,7 @@ test("the subpage reads the network it was handed, not the live active one", () 
     assert.match(read(wifiNetwork, "WiFiPanel.qml"), /property WifiAccessPoint detailNetwork/);
 });
 
-// Every row's wording is the parse library's, so the page cannot drift from the icons and
-// labels the rest of the shell shows for the same numbers.
+// The parse library supplies the wording, so the page cannot drift from the rest of the shell.
 test("the subpage's row values come from the parse library", () => {
     const page = read(wifiNetwork, "WiFiNetworkDetailPage.qml");
 
@@ -194,7 +190,7 @@ test("connection details are fetched when the subpage opens, never polled", () =
 
     for (const file of qmlFilesIn(wifiNetwork))
         assert.doesNotMatch(read(file), /Timer\s*\{/, `${path.basename(file)} polls nothing`);
-    // update() runs on every nmcli monitor event; the detail query must not ride along with it.
+    // update() runs on every nmcli monitor event, so the detail query must not run with it.
     assert.doesNotMatch(
         blocks(service, "function update()")[0],
         /refreshConnectionDetails/,
@@ -202,8 +198,8 @@ test("connection details are fetched when the subpage opens, never polled", () =
     );
 });
 
-// nmcli accepts a profile name, but a profile's name is only conventionally its SSID — acting
-// on a same-named profile of another network is silent, and deleting one is unrecoverable.
+// A profile's name is only conventionally its SSID, so acting by name could silently change or
+// delete another network's profile.
 test("every per-network action keys on the profile uuid", () => {
     const service = read(repoRoot, "services", "Network.qml");
 
@@ -229,7 +225,7 @@ test("the info row and circle action are shared chrome, not per-panel copies", (
     for (const name of ["InfoRow", "CircleAction"])
         assert.match(read(detailPanel, `${name}.qml`), /^import/, `${name}.qml is a file of its own`);
 
-    // An inline `component` of the same name in either page would shadow the shared file.
+    // An inline `component` of the same name would shadow the shared file.
     for (const file of [...qmlFilesIn(wifiNetwork), path.join(repoRoot, "modules", "controlCenter", "bluetoothDevice", "BluetoothDeviceDetailPage.qml")])
         assert.doesNotMatch(read(file), /component (InfoRow|CircleAction):/, `${path.basename(file)} defines neither inline`);
 });
@@ -245,8 +241,7 @@ test("the Wi-Fi panel stays on colors.* tokens", () => {
     assert.deepEqual(offenders, []);
 });
 
-// The filled row is one shape behind both targets; two separately filled buttons would show
-// the seam, and the Bluetooth rows must stay bare.
+// Two separately filled buttons would show the seam.
 test("the split-target row paints one background and defaults to bare", () => {
     const source = read(detailPanel, "SplitTargetRow.qml");
 

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
-# The status cluster must never be able to hold the lock screen up. The case that proves it
-# is UPower being unreachable: the battery slot has nothing to say, and everything else has
-# to carry on regardless.
+# The status cluster must never hold the lock screen up, so this builds it with UPower
+# unreachable.
 
 set -euo pipefail
 
@@ -15,9 +14,8 @@ trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$test_dir/config/modules/lock" "$test_dir/config/services" "$test_dir/runtime"
 chmod 700 "$test_dir/runtime"
 
-# An `import qs.<dir>` compiles every file in that directory, so the tree is assembled from
-# the cluster's actual dependencies. Handing it the whole repo would drag in the layer-shell
-# surfaces, which cannot be built with no Wayland session to build them on.
+# An `import qs.<dir>` compiles every file in that directory, and the rest of the lock module
+# holds a layer-shell surface, which cannot be built without a Wayland session.
 ln -s "$repo_root/modules/common" "$test_dir/config/modules/common"
 ln -s "$repo_root/modules/lock/LockStatusCluster.qml" "$test_dir/config/modules/lock/LockStatusCluster.qml"
 ln -s "$repo_root/assets" "$test_dir/config/assets"
@@ -50,8 +48,6 @@ if [[ "$result" != *"battery=false"* ]]; then
     exit 1
 fi
 
-# Absence is ambiguous for a network, so the icon renders whatever the answer is. A cluster
-# with no battery to show still has to be wider than nothing.
 width="$(sed -n 's/.*width=\([0-9]*\).*/\1/p' <<<"$result")"
 if [[ -z "$width" || "$width" -le 0 ]]; then
     cat "$test_dir/quickshell.log"

@@ -54,8 +54,7 @@ const {
 
 const minutes = n => n * 60000;
 
-// #96 froze these rather than leaving them approximate, because retry and staleness
-// behaviour is only repeatable if the numbers are.
+// Pinned because retry and staleness behaviour depends on the exact values.
 test("the refresh, retry and staleness thresholds are the ones the spec froze", () => {
     assert.equal(BACKGROUND_INTERVAL_MS, minutes(30));
     assert.equal(REFRESH_IF_OLDER_MS, minutes(10));
@@ -99,8 +98,7 @@ test("a missing day flag is treated as daytime", () => {
     assert.equal(iconFor(0, null), iconFor(0, 1));
 });
 
-// A mapper that can name a file the shell does not ship draws an empty box, and only a
-// walk of every code it accepts can prove it never does.
+// A name with no shipped file would draw an empty box.
 test("every icon the mapper can return exists in the weather asset set", () => {
     const icons = new Set();
     for (let code = 0; code <= 99; code++) {
@@ -163,7 +161,7 @@ test("the five-dot scale lights a dot per band and never overruns", () => {
     assert.equal(uvSteps(NaN), 0);
 });
 
-// Stale data stays on screen; the line is what stops it reading as live.
+// Stale data stays on screen, and this line stops it reading as live.
 test("readings say nothing about their age until they are an hour old", () => {
     const now = Date.UTC(2026, 6, 31, 12, 0, 0);
 
@@ -217,8 +215,7 @@ test("clock times pad both fields and keep the twenty-four hour hour", () => {
     assert.equal(formatClock(new Date(2026, 6, 31, 0, 5)), "00:05");
 });
 
-// The tile grammar is a figure over a caption that interprets it; "93%" alone does not
-// tell you the day is oppressive.
+// The caption interprets the figure above it.
 test("feels-like reports its distance from the actual temperature", () => {
     assert.equal(apparentCaption(33, 27), "6° warmer");
     assert.equal(apparentCaption(24, 27), "3° cooler");

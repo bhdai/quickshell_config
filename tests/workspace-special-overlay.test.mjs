@@ -8,8 +8,8 @@ const repoRoot = path.dirname(path.dirname(new URL(import.meta.url).pathname));
 const indicator = read(repoRoot, "modules", "bar", "WorkspaceIndicator.qml");
 const code = indicator.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
-// `blocks` finds every `Item {`, and the root and the row are both one. The row is the
-// shortest block that declares `id: row`; the root is the only one that contains it.
+// `blocks` finds every `Item {`, including the root that contains the row. The shortest block
+// declaring the id is the element itself.
 function shortestBlockDeclaring(type, id) {
     const found = blocks(code, type).filter(block => new RegExp(`^\\s*id: ${id}$`, "m").test(block));
     assert.ok(found.length > 0, `no ${type} declaring id: ${id}`);
@@ -19,9 +19,9 @@ function shortestBlockDeclaring(type, id) {
 const row = shortestBlockDeclaring("Item", "row");
 const overlay = shortestBlockDeclaring("Rectangle", "specialOverlay");
 
-// The special is a state you are told about. Model membership cannot answer "is it on
-// screen": a special sits in Hyprland.workspaces whenever it holds windows, reports
-// active: false while visible, and lingers there for ~250 ms after a hide.
+// Model membership cannot answer "is it on screen": a special sits in Hyprland.workspaces
+// whenever it holds windows, reports active: false while visible, and lingers there for about
+// 250 ms after a hide.
 test("visibility comes from the activespecial event and nothing else", () => {
     const [connections] = blocks(code, "Connections");
     assert.match(connections, /target: Hyprland/);
@@ -42,8 +42,7 @@ test("nothing derives the special from the workspace list", () => {
     assert.doesNotMatch(code, /specialName:\s*(?!root\.specialName$).*workspaces/m);
 });
 
-// A special already raised when the shell starts — or, far more often, when a file save
-// hot-reloads it — emits no event there is anything to replay.
+// A special already raised when the shell starts or hot-reloads emits no event.
 test("a special already up at startup is seeded from a refreshed monitor snapshot", () => {
     assert.match(code, /Component\.onCompleted: Hyprland\.refreshMonitors\(\)/);
 
@@ -60,7 +59,6 @@ test("the seed read only ever sets a name, never clears one", () => {
     assert.equal((seed.match(/root\.specialName = /g) ?? []).length, 1);
 });
 
-// The blur and overlay show that something covers the desktop.
 test("the row blurs and shrinks behind one MultiEffect", () => {
     assert.match(row, /layer\.enabled:/);
 
@@ -70,8 +68,7 @@ test("the row blurs and shrinks behind one MultiEffect", () => {
     assert.match(row, /scale: 1 - 0\.08 \* root\.specialReveal/);
 });
 
-// MultiEffect's blur radius is in source pixels, so end-4's 32 against a 26 px button is a
-// ~1.23 ratio, not a number to copy onto an 18 px slot.
+// MultiEffect's blur radius is in source pixels, so it has to scale with the slot.
 test("blurMax is derived from the slot width rather than copied", () => {
     assert.match(code, /property int specialBlurMax: Math\.round\(dotWidth \* 1\.23\)/);
     assert.doesNotMatch(code, /blurMax: \d/);
@@ -82,8 +79,7 @@ test("the overlay is a sibling of the row, not a child of it", () => {
     assert.match(overlay, /anchors\.centerIn: row/);
 });
 
-// This is what makes the treatment cost zero horizontal pixels: the row's slot count is
-// the only thing the widget's width has ever depended on.
+// The row's slot count is the only thing the widget's width may depend on.
 test("the widget is exactly as wide with a special raised as without", () => {
     assert.match(code, /^\s*implicitWidth: rowGeometry\.contentWidth$/m);
     assert.doesNotMatch(overlay, /implicitWidth|implicitHeight/);
@@ -102,9 +98,8 @@ test("pointer over the widget suppresses the blur and fades the overlay out", ()
     assert.match(overlay, /opacity: root\.specialReveal/);
 });
 
-// Peek is a read. Nothing in this widget raises, dismisses or renames a special: SUPER+s
-// does both edges, and end-4's back-button toggle would turn the *unnamed* special on
-// while a named one is up.
+// Hovering only peeks, and SUPER+s handles raising and dismissing. Toggling from here would
+// raise the unnamed special while a named one is up.
 test("nothing in the widget touches compositor state for the special", () => {
     assert.doesNotMatch(code, /toggle_special/);
     assert.doesNotMatch(code, /BackButton/);
@@ -113,10 +108,8 @@ test("nothing in the widget touches compositor state for the special", () => {
     assert.deepEqual(dispatches, ["Hyprland.dispatch(WorkspaceModel.focusCommand(slot.index + 1))"]);
 });
 
-// With peek kept you cannot have the pointer on the widget and a full blur at once, so
-// gating clicks on the blur would only cover the transition — and swallowing a deliberate
-// click during it is worse than honouring it. A raised special stays up across the focus,
-// so the blur correctly persists.
+// Hovering lifts the blur, so gating clicks on it would only swallow deliberate clicks during
+// the transition.
 test("per-dot clicks stay live while a special is raised", () => {
     const [mouseArea] = blocks(row, "MouseArea");
     assert.match(mouseArea, /onClicked: Hyprland\.dispatch/);

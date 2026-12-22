@@ -15,10 +15,8 @@ const plot = loadQmlJs(path.join(repoRoot, "modules", "dashboard", "timeseries_p
 
 const { MIN_SAMPLES, sampleX, sampleY, seriesSegments, areaPolygon } = plot;
 
-// The window is sixty seconds wide whether or not sixty samples have arrived yet. Anchoring
-// the newest sample to the right edge and stepping left by one fixed stride is what keeps a
-// second the same distance everywhere; stretching whatever has been collected across the
-// full width would make a three-sample plot claim a minute of history.
+// The window is sixty seconds wide however many samples have arrived. Stretching a few samples
+// across the full width would make them claim a minute of history.
 test("a sample's x is its age, not its share of the width", () => {
     assert.equal(sampleX(59, 60, 60, 590), 590);
     assert.equal(sampleX(0, 60, 60, 590), 0);
@@ -36,10 +34,10 @@ test("a sample's y is its fraction of the caller's scale, measured down from the
     assert.equal(sampleY(0.25, 1, 100), 75);
 
     // The caller owns the scale, so a reading past it is drawn at the ceiling rather than
-    // silently rescaling the plot under the reader.
+    // rescaling the plot.
     assert.equal(sampleY(1.5, 1, 100), 0);
     assert.equal(sampleY(-0.5, 1, 100), 100);
-    // A scale that has collapsed cannot divide; the series flattens onto the baseline.
+    // A zero scale cannot divide, so the series flattens onto the baseline.
     assert.equal(sampleY(0.5, 0, 100), 100);
 });
 
@@ -54,8 +52,6 @@ test("a whole series is one segment of points", () => {
     ]);
 });
 
-// The plot draws no invented history: a gap is a break, never a bridge between the readings
-// either side of it.
 test("a gap breaks the line rather than being drawn through", () => {
     const segments = seriesSegments([0, 0.5, NaN, 1, 0.5], 1, 60, 590, 100);
 
@@ -64,8 +60,7 @@ test("a gap breaks the line rather than being drawn through", () => {
     assert.deepEqual(segments[1].map(point => point.x), [580, 590]);
 });
 
-// A polyline needs two points. One reading with a gap either side has no line to draw, and
-// drawing a dot for it would put a mark on the plot that the geometry cannot place in time.
+// A polyline needs two points, so a lone reading has no line to draw.
 test("a reading alone between two gaps draws nothing", () => {
     assert.deepEqual(seriesSegments([NaN, 0.5, NaN], 1, 60, 590, 100), []);
     assert.deepEqual(seriesSegments([0.5], 1, 60, 590, 100), []);
@@ -81,8 +76,6 @@ test("two samples is the least that can be drawn", () => {
     assert.equal(seriesSegments([0.5, 0.5], 1, 60, 590, 100).length, 1);
 });
 
-// The fill is the same line closed down to the baseline, so it can never disagree with the
-// stroke about where the reading was.
 test("the area under a segment closes onto the baseline at both ends", () => {
     const [segment] = seriesSegments([0, 0.5, 1], 1, 60, 590, 100);
 

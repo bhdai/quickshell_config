@@ -15,8 +15,6 @@ function rowWidth(widths, visibility, spacing) {
     return shown.reduce((sum, width) => sum + width, 0) + spacing * (shown.length - 1);
 }
 
-// Where each visible button's left edge lands once the row is packed, which is what the eye
-// actually reads: a button whose edge moves has visibly shifted even if its width held.
 function leftEdges(widths, visibility, spacing) {
     const edges = [];
     let edge = 0;
@@ -43,8 +41,8 @@ test("pressing a button shrinks only its two neighbours", () => {
     );
 });
 
-// Growth is per side, so an edge button — which has only one side to borrow from — grows
-// half as much rather than taking a double helping out of its one neighbour.
+// Growth is per side, so an edge button grows half as much rather than taking double from its
+// one neighbour.
 test("pressing an edge button borrows from its one side only", () => {
     assert.deepEqual(
         allocateWidths(visible(6), 350, 10, 0, 8),
@@ -105,10 +103,9 @@ test("widths are whole pixels even when the row does not divide evenly", () => {
     assert.equal(rowWidth(widths, visible(6), 10), 383);
 });
 
-// The regression: Qt rounds each item's width to whole pixels on its own, so three
-// independently rounded animating tiles used to drift the whole right-hand side of the row
-// outward by a pixel or two part-way through the press. Growth arrives here already scaled
-// by the animation's progress, overshoot included, so every frame has to hold the line.
+// Qt rounds each item's width to whole pixels on its own, so independently rounded tiles would
+// push the right-hand side of the row outward by a pixel or two during the press. Progress runs
+// past 1 because the animation overshoots.
 test("buttons past the pressed tile's neighbours never move, at any point in the press", () => {
     const visibility = visible(6);
     const resting = leftEdges(allocateWidths(visibility, 383, 10, -1, 8), visibility, 10);

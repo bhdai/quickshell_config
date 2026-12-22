@@ -6,7 +6,7 @@ import test from "node:test";
 const repoRoot = path.dirname(path.dirname(new URL(import.meta.url).pathname));
 const appearance = path.join(repoRoot, "modules", "common", "Appearance.qml");
 
-// The values #29 froze; a token whose curve drifts from these silently retimes the button layer.
+// A token whose curve drifts from these silently retimes the buttons.
 const tokens = {
     expressiveEffects: [0.34, 0.8, 0.34, 1, 1, 1],
     expressiveFastSpatial: [0.42, 1.67, 0.21, 0.9, 1, 1],
@@ -33,9 +33,8 @@ test("Appearance.animation carries both expressive easing tokens", () => {
     }
 });
 
-// Qt rejects a bezier curve that is not whole cubic segments ending at (1,1) by discarding it
-// outright — no warning, and easing.type stays BezierSpline, so the animation silently runs
-// linear. Nothing at the call site can see that, which is why it is asserted on the source.
+// Qt discards a bezier curve that is not whole cubic segments ending at (1,1) without a
+// warning. easing.type stays BezierSpline and the animation runs linear.
 test("every declared bezier curve is a shape Qt will accept", () => {
     const source = readFileSync(appearance, "utf8");
     const malformed = [];

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
-# The timestamp and clock rules are unit-tested; this checks the indicator is wired to the
-# recorder's real state file -- that it opens when the file appears, counts from the name
-# rather than from when the shell started, and gives its width back when the file goes.
+# Checks that the indicator is wired to the recorder's real state file: it opens when the file
+# appears, counts from the start time in the name, and gives its width back when the file goes.
 
 set -euo pipefail
 
@@ -21,9 +20,8 @@ ln -s "$repo_root/services/screen_recording.js" "$test_dir/config/services/scree
 ln -s "$repo_root/services/ScreenRecording.qml" "$test_dir/config/services/ScreenRecording.qml"
 ln -s "$fixture_dir/shell.qml" "$test_dir/config/shell.qml"
 
-# A recording that started 65 seconds ago, named exactly as capture-screenrecording names
-# them. The clock has to read this back off the filename; anything counting from when the
-# shell noticed the file would report a couple of seconds instead.
+# Named exactly as capture-screenrecording names its files. A clock that counted from when the
+# shell noticed the file would read a couple of seconds instead of 65.
 started="$(date -d '65 seconds ago' +'%Y-%m-%d_%H-%M-%S')"
 echo "$HOME/Videos/screenrecording-$started.mp4" >"$test_dir/runtime/screenrecording-filename"
 
@@ -47,8 +45,7 @@ field_of() {
     sed -n "s/.*name=$1 .*$2=\([^ ]*\).*/\1/p" <<<"$results"
 }
 
-# A ligature the font does not carry renders as the literal string, which is many times
-# wider than the one em a glyph occupies.
+# A ligature the font lacks renders as the literal string, many times wider than a glyph.
 glyph_width="$(field_of recording glyph)"
 if [[ -z "$glyph_width" || "$glyph_width" -gt 20 ]]; then
     echo "screen_record did not resolve to a glyph (width $glyph_width): $results"
@@ -71,14 +68,14 @@ if [[ "$(field_of recording hasClock)" != "true" ]]; then
     exit 1
 fi
 
-# 65 seconds ago, give or take the second the fixture takes to get going.
+# Allows for the second the fixture takes to start.
 clock="$(field_of recording clock)"
 if [[ "$clock" != "1:05" && "$clock" != "1:06" ]]; then
     echo "the clock read $clock for a recording started 65s ago: $results"
     exit 1
 fi
 
-# The regression that matters: a pill that never closes sits in the bar all session.
+# A pill that never closes would sit in the bar all session.
 if [[ "$(field_of stopped width)" != "0" ]]; then
     echo "the pill kept its width after the recording stopped: $results"
     exit 1

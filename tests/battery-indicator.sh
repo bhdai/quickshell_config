@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
-# The bar's battery indicator and its hover readout, built against the live Battery singleton.
-# The shared body declares its state as required properties, so an indicator that stops
-# supplying one fails to load rather than drawing something wrong.
+# Builds the bar's battery indicator and its hover readout. The shared body declares its state
+# as required properties, so an indicator that stops supplying one fails to load.
 
 set -euo pipefail
 
@@ -15,9 +14,8 @@ trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$test_dir/config/modules/bar" "$test_dir/config/services" "$test_dir/runtime"
 chmod 700 "$test_dir/runtime"
 
-# An `import qs.<dir>` compiles every file in that directory, so the bar is assembled from just
-# the battery's own files. The whole bar would drag in the layer-shell surfaces, which cannot
-# be built with no Wayland session to build them on.
+# An `import qs.<dir>` compiles every file in that directory, and the rest of the bar holds
+# layer-shell surfaces, which cannot be built without a Wayland session.
 ln -s "$repo_root/modules/common" "$test_dir/config/modules/common"
 ln -s "$repo_root/assets" "$test_dir/config/assets"
 for file in BatteryIndicator.qml BatteryDetails.qml; do
@@ -50,8 +48,7 @@ if [[ -z "$width" || "$width" -le 0 ]]; then
     exit 1
 fi
 
-# The hover readout is a rich tooltip's content and is built on demand, so nothing else would
-# notice it failing to construct until the pointer landed on the battery.
+# The hover readout is built on demand, so nothing else would notice it failing to construct.
 details_height="$(sed -n 's/.*detailsHeight=\([0-9]*\).*/\1/p' <<<"$result")"
 if [[ -z "$details_height" || "$details_height" -le 0 ]]; then
     echo "the hover readout laid out to nothing: $result"
