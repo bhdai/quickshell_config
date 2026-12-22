@@ -315,8 +315,16 @@ Singleton {
         running: true
         command: ["nmcli", "monitor"]
         stdout: SplitParser {
-            onRead: root.update()
+            onRead: updateDelay.start()
         }
+    }
+
+    // One connection change arrives as a burst of monitor lines. start() leaves a running timer
+    // alone, so a burst costs one update and a steady stream still cannot postpone it forever.
+    Timer {
+        id: updateDelay
+        interval: 200
+        onTriggered: root.update()
     }
 
     Process {
@@ -355,7 +363,8 @@ Singleton {
     Process {
         id: updateNetworkStrength
         running: true
-        command: ["sh", "-c", "nmcli -f IN-USE,SIGNAL,SSID device wifi | awk '/^[*]/{if (NR!=1) {print $2}}'"]
+        // Without `--rescan no` nmcli may scan first, holding the radio and this read for seconds.
+        command: ["sh", "-c", "nmcli -f IN-USE,SIGNAL,SSID device wifi list --rescan no | awk '/^[*]/{if (NR!=1) {print $2}}'"]
         stdout: SplitParser {
             onRead: data => {
                 root.networkStrength = parseInt(data);
