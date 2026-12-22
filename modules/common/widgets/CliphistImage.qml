@@ -98,6 +98,8 @@ Rectangle {
         id: image
         anchors.fill: parent
         source: root.source ? Qt.resolvedUrl("file://" + root.source) : ""
+        sourceSize.width: root.maxWidth * 2
+        sourceSize.height: root.maxHeight * 2
         fillMode: Image.PreserveAspectFit
         antialiasing: true
         asynchronous: true
@@ -116,6 +118,8 @@ Rectangle {
                 id: blurImage
                 anchors.fill: parent
                 source: root.source ? Qt.resolvedUrl("file://" + root.source) : ""
+                sourceSize.width: root.maxWidth * 2
+                sourceSize.height: root.maxHeight * 2
                 fillMode: Image.PreserveAspectFit
                 visible: false
             }

@@ -14,7 +14,6 @@ import Quickshell
 Item {
     id: root
 
-    readonly property int typingResultLimit: 15
     property string searchingText: LauncherSearch.query
     property bool showResults: searchingText !== "" || LauncherSearch.results.length > 0
 

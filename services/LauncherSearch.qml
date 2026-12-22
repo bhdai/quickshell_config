@@ -24,7 +24,7 @@ Singleton {
     // Math calculation result
     property string mathResult: ""
 
-    // Result limit
+    // Most apps shown for a typed search
     readonly property int resultLimit: 20
 
     // Debounce timer for math calculations
@@ -169,13 +169,13 @@ Singleton {
             }
 
             // Otherwise, also show app results
-            const appResults = AppSearch.fuzzyQuery(root.query).map(entry => root.createAppResult(entry));
+            const appResults = AppSearch.fuzzyQuery(root.query).slice(0, root.resultLimit).map(entry => root.createAppResult(entry));
 
             return [mathResultObject, ...appResults];
         }
 
         // Default: app search
-        return AppSearch.fuzzyQuery(root.query).map(entry => root.createAppResult(entry));
+        return AppSearch.fuzzyQuery(root.query).slice(0, root.resultLimit).map(entry => root.createAppResult(entry));
     }
 
     Component {

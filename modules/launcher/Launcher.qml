@@ -90,13 +90,13 @@ Scope {
             Keys.forwardTo: [searchWidget]
         }
 
-        // Reset search when opening
+        // Reset on close: the results stay bound while hidden, so a query left behind would
+        // rebuild them on every clipboard change.
         onVisibleChanged: {
-            if (visible) {
-                LauncherSearch.query = "";
-                searchWidget.cancelSearch();
+            if (visible)
                 searchWidget.focusSearchInput();
-            }
+            else
+                searchWidget.cancelSearch();
         }
     }
 

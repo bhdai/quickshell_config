@@ -31,8 +31,9 @@ Item {
     implicitWidth: implicitSize
     implicitHeight: implicitSize
 
-    // Convert value (0-1) to degrees (0-360)
-    property real degree: value * 360
+    // Degrees for `value` (0-1), in steps of about a pixel along the rim: callers feed this live
+    // readings every second, and a change too small to see would still repaint the bar.
+    property real degree: Math.round(value * 60) * 6
     property real centerX: root.width / 2
     property real centerY: root.height / 2
     property real arcRadius: root.implicitSize / 2 - root.lineWidth / 2 - (0.5 * root.accountForLightBleeding)

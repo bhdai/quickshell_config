@@ -95,8 +95,10 @@ RippleButton {
     }
 
     onClicked: {
+        // Closing resets the search, which can take this item's entry with it.
+        const execute = root.itemExecute;
         root.close();
-        root.itemExecute();
+        execute();
     }
 
     Keys.onPressed: event => {
