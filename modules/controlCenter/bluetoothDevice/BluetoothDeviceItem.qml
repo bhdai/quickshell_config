@@ -84,6 +84,7 @@ SplitTargetRow {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.device?.name || "Unknown device"
                 color: Appearance.colors.colOnLayer0
                 font.pixelSize: Appearance.font.pixelSize.small

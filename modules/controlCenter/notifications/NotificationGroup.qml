@@ -91,6 +91,7 @@ Item {
 
                     Text {
                         text: root.group ? root.group.appName : ""
+                        textFormat: Text.PlainText
                         Layout.leftMargin: 8
                         opacity: 0.8
                         color: Appearance.colors.colOnLayer0

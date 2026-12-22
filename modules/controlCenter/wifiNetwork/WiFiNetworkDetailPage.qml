@@ -157,6 +157,7 @@ Item {
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.ssid
                     color: Appearance.colors.colOnLayer0
                     font.pixelSize: Appearance.font.pixelSize.larger

@@ -111,6 +111,7 @@ Item {
 
                 Text {
                     text: root.notif ? root.notif.appName : ""
+                    textFormat: Text.PlainText
                     Layout.leftMargin: 8
                     opacity: 0.8
                     color: Appearance.colors.colOnLayer0
@@ -319,6 +320,7 @@ Item {
 
                         Text {
                             text: root.notif ? (root.notif.summary || "") : ""
+                            textFormat: Text.PlainText
                             font.bold: true
                             font.pixelSize: 12
                             elide: Text.ElideRight
@@ -328,11 +330,8 @@ Item {
                         }
 
                         Text {
-                            text: {
-                                if (!root.notif) return "";
-                                const body = (root.notif.body || "").replace(/<[^>]*>/g, "").replace(/\n/g, " ").trim();
-                                return body;
-                            }
+                            text: root.notif ? Notifications.previewBody(root.notif.body) : ""
+                            textFormat: Text.PlainText
                             visible: text !== ""
                             font.pixelSize: 12
                             elide: Text.ElideRight
@@ -346,6 +345,7 @@ Item {
                     Text {
                         visible: !root.compact
                         text: root.notif ? root.notif.summary : ""
+                        textFormat: Text.PlainText
                         font.bold: true
                         font.pixelSize: 14
                         wrapMode: Text.WordWrap
@@ -356,9 +356,9 @@ Item {
                     // Normal mode: body
                     Text {
                         visible: !root.compact
-                        text: root.notif ? root.notif.body : ""
+                        text: root.notif ? Notifications.styledBody(root.notif.body) : ""
                         wrapMode: Text.WordWrap
-                        textFormat: Text.RichText // to handle markup if any
+                        textFormat: Text.StyledText
                         color: Appearance.colors.colOnLayer0
                         Layout.fillWidth: true
                     }

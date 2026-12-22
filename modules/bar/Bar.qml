@@ -50,12 +50,10 @@ Scope {
     // entries that already exist. Issued from one handler the repair would hinge on the two
     // replies parsing in issue order, which the singleton promises nowhere. 500 ms is a wide
     // margin: request to parse measured 1-2 ms warm and 35-40 ms for the startup snapshot
-    // itself across runs of the reproducer named below.
+    // itself.
     //
-    // Delete this block once `docs/research/workspace-startup-race/boot-trigger2.sh` (branch
-    // `research/workspace-startup-race`, commit 9a1ec76) stops breaking a shell that does not
-    // carry it. It still breaks one on Quickshell v0.3.0, and the defect is intact on upstream
-    // master as of 2026-08-07.
+    // Delete this block once upstream fixes that removal pass. The defect is present in
+    // Quickshell v0.3.0 and on upstream master as of 2026-08-07.
     Timer {
         interval: 2000
         running: true

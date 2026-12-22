@@ -42,6 +42,17 @@ run_case() {
         exit 1
     fi
 
+    if ! grep -qx "set wifi-sec.psk new-password" "$NETWORK_PASSWORD_RETRY_STATE.edit"; then
+        cat "$case_dir/quickshell.log"
+        echo "The new password did not reach nmcli on stdin"
+        exit 1
+    fi
+
+    if grep -q "new-password" "$NETWORK_PASSWORD_RETRY_STATE.args"; then
+        echo "The password was exposed in nmcli's arguments"
+        exit 1
+    fi
+
     if ! grep -q "PASSWORD_RETRY_ASKING=$expected_asking" "$case_dir/quickshell.log"; then
         cat "$case_dir/quickshell.log"
         echo "The password retry did not update the access point state"

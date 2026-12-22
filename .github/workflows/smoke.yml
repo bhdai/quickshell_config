@@ -21,7 +21,7 @@ jobs:
           # ttf-material-symbols-variable: the bar renders its icons as text in the
           # "Material Symbols Rounded" family, and without it they measure as fallback
           # glyphs several times an icon's width rather than failing to draw.
-          pacman -Syu --noconfirm pipewire quickshell qt6-5compat sway ttf-material-symbols-variable
+          pacman -Syu --noconfirm pipewire quickshell qt6-5compat sway ttf-material-symbols-variable python libnotify glib2
           # Docker denies exec of Arch's capability-marked sway without SYS_NICE.
           setcap -r /usr/bin/sway
       - name: Test Wi-Fi password retry
@@ -58,6 +58,8 @@ jobs:
         run: tests/lock-fingerprint.sh
       - name: Test the tooltip's metrics and placement
         run: tests/tooltip-geometry.sh
+      - name: Test notification cleanup and untrusted bodies
+        run: tests/notification-lifetime.sh
       - name: Load the shell
         env:
           WLR_BACKENDS: headless

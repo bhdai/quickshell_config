@@ -47,6 +47,7 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             Layout.leftMargin: root.iconSize + root.rowSpacing
+            textFormat: Text.PlainText
             text: root.label
             color: root.muted ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
             font.pixelSize: Appearance.font.pixelSize.small

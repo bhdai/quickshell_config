@@ -3,9 +3,9 @@ import test from "node:test";
 
 import { loadQmlJs } from "./load-qml-js.mjs";
 
-const { retain, persistable, RETENTION_MS, HISTORY_LIMIT } = loadQmlJs(
+const { retain, persistable, parseHistory, RETENTION_MS, HISTORY_LIMIT } = loadQmlJs(
     new URL("../services/notification_retention.js", import.meta.url),
-    ["retain", "persistable", "RETENTION_MS", "HISTORY_LIMIT"],
+    ["retain", "persistable", "parseHistory", "RETENTION_MS", "HISTORY_LIMIT"],
 );
 
 const now = 1_800_000_000_000;
@@ -32,4 +32,13 @@ test("history keeps the newest entries once it is over the limit", () => {
 test("transient notifications are never written to disk", () => {
     const kept = { time: now, isTransient: false };
     assert.deepEqual(persistable([kept, { time: now, isTransient: true }]), [kept]);
+});
+
+test("a history file that does not hold a list is reported as malformed", () => {
+    for (const text of ["", "{\"a\":", "null", "{}", "3"])
+        assert.equal(parseHistory(text), null);
+});
+
+test("entries that are not objects are skipped", () => {
+    assert.deepEqual(parseHistory('[null, 3, {"time": 1}]'), [{ time: 1 }]);
 });

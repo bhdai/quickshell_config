@@ -81,6 +81,7 @@ SplitTargetRow {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: root.network?.ssid ?? "Unknown"
                     color: root.colForeground
                     font.pixelSize: Appearance.font.pixelSize.small

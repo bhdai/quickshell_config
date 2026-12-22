@@ -36,6 +36,7 @@ Rectangle {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: root.value
             color: Appearance.colors.colSubtext
             font.pixelSize: Appearance.font.pixelSize.small

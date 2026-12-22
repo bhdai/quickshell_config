@@ -55,6 +55,9 @@ Rectangle {
         }
     }
 
+    // A delegate destroyed under the pointer never reports the hover ending.
+    Component.onDestruction: root.notif?.setPaused(false)
+
     // pause timeout on hover
     MouseArea {
         anchors.fill: parent
@@ -134,6 +137,7 @@ Rectangle {
 
             Text {
                 text: root.notif ? root.notif.appName : ""
+                textFormat: Text.PlainText
                 Layout.leftMargin: 8
                 opacity: 0.8
                 color: Appearance.colors.colOnLayer0
@@ -280,6 +284,7 @@ Rectangle {
 
                 Text {
                     text: root.notif ? root.notif.summary : ""
+                    textFormat: Text.PlainText
                     font.bold: true
                     font.pixelSize: 14
                     wrapMode: Text.WordWrap
@@ -288,9 +293,9 @@ Rectangle {
                 }
 
                 Text {
-                    text: root.notif ? root.notif.body : ""
+                    text: root.notif ? Notifications.styledBody(root.notif.body) : ""
                     wrapMode: Text.WordWrap
-                    textFormat: Text.AutoText // to handle markup if any
+                    textFormat: Text.StyledText
                     color: Appearance.colors.colOnLayer0
                     Layout.fillWidth: true
                     maximumLineCount: 20
@@ -322,6 +327,7 @@ Rectangle {
 
                     contentItem: Text {
                         text: modelData.text
+                        textFormat: Text.PlainText
                         color: Appearance.colors.colOnLayer0
                         font.pixelSize: Appearance.font.pixelSize.small
                         horizontalAlignment: Text.AlignHCenter

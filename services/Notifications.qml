@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Notifications
 import "notification_retention.js" as Retention
+import "notification_body.js" as Body
 
 /**
  * Provides extra features not in Quickshell.Services.Notifications:
@@ -59,11 +60,50 @@ Singleton {
             internalTimer.isPaused = paused;
         }
 
-        onNotificationChanged: {
-            if (notification === null) {
-                root.discardNotification(notificationId);
+        // Emitted while the notification's properties are still readable, unlike the change to
+        // null that follows once it is deleted.
+        property Connections closeWatcher: Connections {
+            target: wrapper.notification
+            function onClosed(): void {
+                if (root.forget([wrapper], false))
+                    notifFileView.setText(root.stringifyList(root.list));
             }
         }
+    }
+
+    // Removes wrappers from the list and destroys them. `dismiss` closes them on the server too,
+    // and must be false when the server is what closed them. Returns whether any was still
+    // listed; the caller writes the file.
+    function forget(dropped: var, dismiss: bool): bool {
+        const listedIds = new Set(root.list.map(notif => notif.notificationId));
+        dropped = dropped.filter(notif => listedIds.has(notif.notificationId));
+        if (dropped.length === 0)
+            return false;
+
+        // The list goes first: dismiss() re-enters here through the closed signal, and finds
+        // nothing left to drop.
+        const droppedIds = new Set(dropped.map(notif => notif.notificationId));
+        root.list = root.list.filter(notif => !droppedIds.has(notif.notificationId));
+        for (const notif of dropped) {
+            // A popup still fading out goes on showing these after the server deletes the
+            // notification they are bound to, so the bindings are replaced by their values.
+            for (const name of ["actions", "appIcon", "appName", "body", "image", "summary"])
+                notif[name] = notif[name];
+            if (dismiss)
+                notif.notification?.dismiss();
+            root.discard(notif.notificationId);
+            // Long enough for the popup's exit transition to finish with it.
+            notif.destroy(1000);
+        }
+        return true;
+    }
+
+    function styledBody(body: string): string {
+        return Body.styledBody(body);
+    }
+
+    function previewBody(body: string): string {
+        return Body.previewBody(body);
     }
 
     function notifToJSON(notif) {
@@ -96,16 +136,7 @@ Singleton {
         if (kept.length === root.list.length)
             return false;
         const keptIds = new Set(kept.map(notif => notif.notificationId));
-        const dropped = root.list.filter(notif => !keptIds.has(notif.notificationId));
-        root._bulkOperationInProgress = true;
-        for (const notif of dropped) {
-            const tracked = notifServer.trackedNotifications.values.find(n => n.id + root.idOffset === notif.notificationId);
-            if (tracked)
-                tracked.dismiss();
-            root.discard(notif.notificationId);
-        }
-        root._bulkOperationInProgress = false;
-        root.list = kept;
+        root.forget(root.list.filter(notif => !keptIds.has(notif.notificationId)), true);
         return true;
     }
 
@@ -123,7 +154,6 @@ Singleton {
     property var popupList: list.filter(notif => notif.popup)
     property bool popupInhibited: false || silent || controlCenterOpen
     property var listArray: list.map(notif => notif)
-    property bool _bulkOperationInProgress: false
 
     function getGroupKey(notif) {
         if (notif.desktopEntry && notif.desktopEntry !== "")
@@ -159,17 +189,7 @@ Singleton {
     }
 
     function discardGroup(groupKey) {
-        root._bulkOperationInProgress = true;
-        const toDiscard = root.list.filter(n => getGroupKey(n) === groupKey);
-        const discardIds = new Set(toDiscard.map(n => n.notificationId));
-        for (const notif of toDiscard) {
-            const serverIndex = notifServer.trackedNotifications.values.findIndex(n => n.id + root.idOffset === notif.notificationId);
-            if (serverIndex !== -1)
-                notifServer.trackedNotifications.values[serverIndex].dismiss();
-            root.discard(notif.notificationId);
-        }
-        root._bulkOperationInProgress = false;
-        root.list = root.list.filter(n => !discardIds.has(n.notificationId));
+        root.forget(root.list.filter(n => getGroupKey(n) === groupKey), true);
         notifFileView.setText(stringifyList(root.list));
     }
 
@@ -193,7 +213,7 @@ Singleton {
         actionsSupported: true
         inlineReplySupported: false
         bodyHyperlinksSupported: true
-        bodyImagesSupported: true
+        bodyImagesSupported: false
         bodyMarkupSupported: true
         bodySupported: true
         imageSupported: true
@@ -229,26 +249,14 @@ Singleton {
     }
 
     function discardNotification(id) {
-        if (root._bulkOperationInProgress) return;
         console.log("[Notifications] Discarding notification with ID: " + id);
-        const notifServerIndex = notifServer.trackedNotifications.values.findIndex(notif => notif.id + root.idOffset === id);
-        // Reassign list first so QML bindings update the UI immediately,
-        // then write to disk — same ordering used by discardGroup.
-        root.list = root.list.filter(notif => notif.notificationId !== id);
-        notifFileView.setText(stringifyList(root.list));
-        if (notifServerIndex !== -1) {
-            notifServer.trackedNotifications.values[notifServerIndex].dismiss();
-        }
-        root.discard(id); // Emit signal
+        if (root.forget(root.list.filter(notif => notif.notificationId === id), true))
+            notifFileView.setText(stringifyList(root.list));
     }
 
     function discardAllNotifications() {
-        root.list = [];
-        triggerListChange();
+        root.forget([...root.list], true);
         notifFileView.setText(stringifyList(root.list));
-        notifServer.trackedNotifications.values.forEach(notif => {
-            notif.dismiss();
-        });
         root.discardAll();
     }
 
@@ -292,6 +300,8 @@ Singleton {
             const notifServerNotif = notifServer.trackedNotifications.values[notifServerIndex];
             const action = notifServerNotif.actions.find(action => action.identifier === notifIdentifier);
             console.log("Action found: " + JSON.stringify(action));
+            if (!action)
+                return;
             action.invoke();
             if (!notifServerNotif.resident) {
                 root.discardNotification(id);
@@ -299,10 +309,6 @@ Singleton {
         } else {
             console.log("Notification not found in server: " + id);
         }
-    }
-
-    function triggerListChange() {
-        root.list = root.list.slice(0);
     }
 
     function refresh() {
@@ -317,8 +323,11 @@ Singleton {
         id: notifFileView
         path: Qt.resolvedUrl(filePath)
         onLoaded: {
-            const fileContents = notifFileView.text();
-            root.list = JSON.parse(fileContents).map(notif => {
+            const entries = Retention.parseHistory(notifFileView.text());
+            if (entries === null)
+                console.warn("[Notifications] History file is malformed, starting empty");
+            const replaced = [...root.list];
+            root.list = (entries ?? []).map(notif => {
                 return notifComponent.createObject(root, {
                     "notificationId": notif.notificationId,
                     "actions": [] // Notification actions are meaningless if they're not tracked by the server or the sender is dead
@@ -333,6 +342,8 @@ Singleton {
                     "urgency": notif.urgency
                 });
             });
+            for (const notif of replaced)
+                notif.destroy();
             // Find largest notificationId
             let maxId = 0;
             root.list.forEach(notif => {

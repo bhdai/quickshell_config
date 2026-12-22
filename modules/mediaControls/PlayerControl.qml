@@ -72,61 +72,22 @@ Item {
                 return;
             }
 
-            // console.log("PlayerControl: Debounced art URL is", rawUrl);
-            // Download to temp file, detect MIME type, convert WebP to JPEG if needed
-            const baseFile = `${artDownloadLocation}/${artFileBase}`;
-            const commandString = `
-                # Check if file with any valid extension already exists
-                for ext in jpg jpeg png gif; do
-                    [ -f '${baseFile}'."$ext" ] && echo '${baseFile}'."$ext" && exit 0
-                done
-                # Download to temp file
-                tmpfile='${baseFile}.tmp'
-                curl -sSLf --max-time 10 -A "Mozilla/5.0" --create-dirs '${rawUrl}' -o "$tmpfile" || { rm -f "$tmpfile"; exit 1; }
-                # Detect MIME type from file content
-                mime=$(file -b --mime-type "$tmpfile" 2>/dev/null)
-                case "$mime" in
-                    image/webp)
-                        # Convert WebP to JPEG since Quickshell doesn't support WebP
-                        if command -v magick >/dev/null 2>&1; then
-                            magick "$tmpfile" '${baseFile}.jpg' && rm -f "$tmpfile"
-                            echo '${baseFile}.jpg'
-                        else
-                            # Fallback: rename as jpg and hope for the best
-                            mv "$tmpfile" '${baseFile}.jpg'
-                            echo '${baseFile}.jpg'
-                        fi
-                        ;;
-                    image/png)
-                        mv "$tmpfile" '${baseFile}.png'
-                        echo '${baseFile}.png'
-                        ;;
-                    image/gif)
-                        mv "$tmpfile" '${baseFile}.gif'
-                        echo '${baseFile}.gif'
-                        ;;
-                    *)
-                        mv "$tmpfile" '${baseFile}.jpg'
-                        echo '${baseFile}.jpg'
-                        ;;
-                esac
-            `;
-
-            coverArtDownloader.command = ["bash", "-c", commandString];
-            // console.log("Download cmd:", commandString);
-
+            coverArtDownloader.command = [
+                FileUtils.trimFileProtocol(Quickshell.shellPath("scripts/fetch-cover-art.sh")),
+                rawUrl,
+                `${artDownloadLocation}/${artFileBase}`
+            ];
             coverArtDownloader.running = true;
         }
     }
 
     // download album art when URL changes
     onArtUrlChanged: {
-        // console.log("PlayerControl: Art URL signal received. New URL:", playerController.artUrl);
-
         // immediately reset the downloaded state and file path
         // this will clear the old album art from the ui and prevent "Cannot open" errors
         playerController.downloaded = false;
         playerController.artFilePath = "";
+        coverArtDownloader.running = false;
 
         // restart the timer
         artUrlDebouncer.restart();
@@ -138,19 +99,19 @@ Item {
         stdout: SplitParser {
             onRead: data => {
                 const path = data.trim();
-                if (path.length > 0) {
+                // A stopped download can still deliver the line it had already written, by
+                // which time the art on show is another track's.
+                if (path.startsWith(`${artDownloadLocation}/${artFileBase}.`)) {
                     playerController.artFilePath = path;
+                    playerController.downloaded = true;
                 }
             }
         }
 
-        onExited: (exitCode, exitStatus) => {
-            // Only set downloaded to true if the process succeeded and we have a valid path
-            if (exitCode === 0 && playerController.artFilePath.length > 0) {
-                playerController.downloaded = true;
-            } else {
+        onExited: exitCode => {
+            // 143 is the script reporting that it was stopped for a newer track.
+            if (exitCode !== 0 && exitCode !== 143)
                 console.warn("PlayerControl: Art download failed with exit code", exitCode);
-            }
         }
     }
 
@@ -284,6 +245,7 @@ Item {
                 // track title
                 Text {
                     id: trackTitle
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     font.pixelSize: 16
                     font.weight: Font.Medium
@@ -295,6 +257,7 @@ Item {
                 // track artist
                 Text {
                     id: trackArtist
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     font.pixelSize: 13
                     color: blendedColors.colSubtext
