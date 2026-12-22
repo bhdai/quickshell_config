@@ -150,6 +150,7 @@ MouseArea {
             // track title
             Text {
                 id: titleText
+                textFormat: Text.PlainText
                 text: activePlayer ? cleanTitle(activePlayer.trackTitle) : ""
                 color: mediaControls.isOpen ? Appearance.m3colors.m3onPrimaryFixed : Appearance.colors.colOnLayer0
                 font.pixelSize: 12
@@ -188,6 +189,7 @@ MouseArea {
             // track artist
             Text {
                 id: artistText
+                textFormat: Text.PlainText
                 text: activePlayer ? (activePlayer.trackArtist || "Unknown Artist") : ""
                 color: mediaControls.isOpen ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer0
                 font.pixelSize: 12
