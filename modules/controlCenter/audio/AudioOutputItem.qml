@@ -70,6 +70,7 @@ RippleButton {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: Audio.outputLabel(root.node)
                     color: Appearance.colors.colOnLayer1
                     font.pixelSize: Appearance.font.pixelSize.small

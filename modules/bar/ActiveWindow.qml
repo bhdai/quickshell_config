@@ -118,6 +118,7 @@ Item {
                         // Title only shown for focused window
                         Text {
                             visible: windowPillArea.isFocused
+                            textFormat: Text.PlainText
                             text: windowPillArea.window.title || "Untitled"
                             color: Appearance.colors.colOnLayer0
                             font.pixelSize: 12

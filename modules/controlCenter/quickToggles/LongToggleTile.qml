@@ -111,6 +111,7 @@ GroupButton {
 
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: root.title
                 color: Appearance.colors.colOnLayer0
                 font.pixelSize: Appearance.font.pixelSize.small
@@ -150,6 +151,7 @@ GroupButton {
 
                     Text {
                         id: subtitleText
+                        textFormat: Text.PlainText
                         text: root.subtitle
                         color: Appearance.colors.colSubtext
                         font.pixelSize: Appearance.font.pixelSize.smaller
@@ -157,6 +159,7 @@ GroupButton {
 
                     Text {
                         visible: subtitleMarquee.overflowing
+                        textFormat: Text.PlainText
                         text: subtitleText.text
                         color: subtitleText.color
                         font: subtitleText.font

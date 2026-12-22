@@ -103,6 +103,7 @@ Item {
             Text {
                 // M3 titleSmall.
                 visible: root.rich && root.subhead !== ""
+                textFormat: Text.PlainText
                 text: root.subhead
                 color: Appearance.colors.colOnSurfaceVariant
                 font.family: Appearance.font.family.main
@@ -118,6 +119,7 @@ Item {
 
             Text {
                 // M3 bodyMedium when rich, bodySmall when plain.
+                textFormat: Text.PlainText
                 text: root.text
                 color: root.rich ? Appearance.colors.colOnSurfaceVariant : Appearance.colors.colOnTooltip
                 font.family: Appearance.font.family.main
