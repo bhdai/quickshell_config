@@ -40,7 +40,10 @@ PanelWindow {
 
         implicitHeight: contentHeight
 
-        model: Notifications.popupList
+        // Keeps the delegates of the popups already showing when another arrives or expires.
+        model: ScriptModel {
+            values: Notifications.popupList
+        }
         interactive: false // we don't want to scroll it
 
         delegate: NotificationPopup {

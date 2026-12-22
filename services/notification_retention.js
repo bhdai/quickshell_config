@@ -17,3 +17,13 @@ function retain(entries, now) {
 function persistable(entries) {
     return entries.filter(entry => !entry.isTransient);
 }
+
+// The stored entries, or null when the file does not hold a list.
+function parseHistory(text) {
+    try {
+        const entries = JSON.parse(text);
+        return Array.isArray(entries) ? entries.filter(entry => entry !== null && typeof entry === "object") : null;
+    } catch (error) {
+        return null;
+    }
+}
