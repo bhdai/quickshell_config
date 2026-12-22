@@ -264,6 +264,8 @@ Rectangle {
                             }
                             return "";
                         }
+                        sourceSize.width: width * 2
+                        sourceSize.height: height * 2
                         fillMode: Image.PreserveAspectCrop
                         cache: false
                         antialiasing: true

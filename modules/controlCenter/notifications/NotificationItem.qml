@@ -253,7 +253,7 @@ Item {
                             id: notificationImage
                             anchors.fill: parent
                             source: {
-                                if (root.notif && root.notif.image) {
+                                if (!root.compact && root.notif && root.notif.image) {
                                     let imagePath = root.notif.image;
 
                                     // Handle image://qsimage/ URLs (actual notification images from D-Bus)
@@ -294,6 +294,8 @@ Item {
                                 }
                                 return "";
                             }
+                            sourceSize.width: width * 2
+                            sourceSize.height: height * 2
                             fillMode: Image.PreserveAspectCrop
                             cache: false
                             antialiasing: true

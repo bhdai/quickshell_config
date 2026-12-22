@@ -28,10 +28,13 @@ Item {
         spacing: 4
 
         //  single notification (no group controls needed)
-        NotificationItem {
+        Loader {
             Layout.fillWidth: true
-            visible: !root.group || root.group.count <= 1
-            notif: root.group ? root.group.latestNotification : null
+            active: !root.group || root.group.count <= 1
+            visible: active
+            sourceComponent: NotificationItem {
+                notif: root.group ? root.group.latestNotification : null
+            }
         }
 
         //  multi notification group (count > 1)
