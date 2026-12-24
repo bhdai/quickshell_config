@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Services.SystemTray
 import qs.modules.bar
 import qs.modules.common
+import qs.modules.common.widgets
 import qs.services
 
 Scope {
@@ -62,8 +63,13 @@ Scope {
                 }
             }
 
+            PopupMotion {
+                target: popupBg
+            }
+
             Rectangle {
                 id: popupBg
+                transformOrigin: Item.Top
                 anchors.fill: parent
                 anchors.margins: 8
                 color: Appearance.colors.colLayer0

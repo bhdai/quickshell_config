@@ -184,7 +184,7 @@ test("the window holds still at the largest destination and masks to the card", 
 
     assert.match(panel, /implicitWidth: Metrics\.WINDOW_W\b/);
     assert.match(panel, /implicitHeight: Metrics\.WINDOW_H\b/);
-    assert.match(panel, /mask: Region \{\s*item: card\s*\}/);
+    assert.match(panel, /mask: Region \{\s*item: cardBounds\s*\}/);
     // Centring would walk the card up and down the window on every resize.
     assert.match(panel, /anchors\.top: parent\.top/);
     assert.doesNotMatch(panel, /anchors\.centerIn/);

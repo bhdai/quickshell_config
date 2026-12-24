@@ -12,6 +12,8 @@ Scope {
     property bool isOpen: false
     property Item anchorItem: null
     property real popupWidth: 440
+    // Room for the enter animation to overshoot without being clipped.
+    readonly property int motionMargin: 6
     property real popupHeight: 160
     property real contentPadding: 13
     property real popupRounding: 12
@@ -38,8 +40,8 @@ Scope {
             visible: true
             color: "transparent"
 
-            implicitWidth: root.popupWidth
-            implicitHeight: playerColumn.implicitHeight
+            implicitWidth: root.popupWidth + root.motionMargin * 2
+            implicitHeight: playerColumn.implicitHeight + root.motionMargin
 
             anchor {
                 window: root.anchorItem?.QsWindow?.window
@@ -50,7 +52,7 @@ Scope {
             }
 
             mask: Region {
-                item: playerColumn
+                item: playerBounds
             }
 
             HyprlandFocusGrab {
@@ -63,10 +65,24 @@ Scope {
                 }
             }
 
+            // Unscaled, so the input mask can be cut from it. See PopupMotion.
+            Item {
+                id: playerBounds
+                anchors.fill: parent
+                anchors.leftMargin: root.motionMargin
+                anchors.rightMargin: root.motionMargin
+                anchors.bottomMargin: root.motionMargin
+            }
+
+            PopupMotion {
+                target: playerColumn
+            }
+
             ColumnLayout {
                 id: playerColumn
-                anchors.fill: parent
+                anchors.fill: playerBounds
                 spacing: 10
+                transformOrigin: Item.Top
 
                 Repeater {
                     model: ScriptModel {

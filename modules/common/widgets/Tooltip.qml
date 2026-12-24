@@ -112,7 +112,7 @@ Item {
                 contentComponent: root.contentComponent
             }
 
-            TooltipMotion {
+            PopupMotion {
                 target: popupContainer
                 animate: root.animateEntry
             }
@@ -139,7 +139,7 @@ Item {
             subhead: root.subhead
             contentComponent: root.contentComponent
 
-            TooltipMotion {
+            PopupMotion {
                 target: sceneContainer
                 animate: root.animateEntry
             }
