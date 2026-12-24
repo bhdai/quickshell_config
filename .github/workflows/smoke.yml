@@ -44,7 +44,7 @@ jobs:
         run: tests/lock-clock.sh
       - name: Test the battery body's glyph in each power state
         run: tests/battery-body.sh
-      - name: Test the battery indicator and its hover readout
+      - name: Test the battery indicator and its popup
         run: tests/battery-indicator.sh
       - name: Test the recording indicator against the recorder's state file
         run: tests/recording-indicator.sh

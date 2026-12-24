@@ -1,19 +1,38 @@
 import QtQuick
-import QtQuick.Layouts
-import QtQuick.Controls
-import Qt5Compat.GraphicalEffects
+import Quickshell
 import qs.services
+import qs.modules.common
 import qs.modules.common.widgets
 
 MouseArea {
     id: root
-    property bool borderless: true
 
-    implicitWidth: batteryBody.implicitWidth
-    // Taller than the battery graphic, to make the hover target easier to reach.
-    implicitHeight: 18
+    implicitWidth: batteryBody.implicitWidth + 20
+    implicitHeight: 30
 
     hoverEnabled: true
+    onClicked: popup.isOpen = !popup.isOpen
+
+    Rectangle {
+        anchors.fill: parent
+        radius: popup.isOpen ? 10 : height / 2
+        color: popup.isOpen ? Appearance.colors.colSecondaryContainer : root.containsMouse ? Appearance.colors.colLayer2Hover : "transparent"
+
+        Behavior on radius {
+            NumberAnimation {
+                duration: 350
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Appearance.animation.expressiveFastSpatial
+            }
+        }
+        Behavior on color {
+            ColorAnimation {
+                duration: 200
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Appearance.animation.expressiveEffects
+            }
+        }
+    }
 
     BatteryBody {
         id: batteryBody
@@ -26,15 +45,8 @@ MouseArea {
         foreground: "white"
     }
 
-    Tooltip {
-        target: root
-        side: Tooltip.Side.Below
-        variant: TooltipContainer.Variant.Rich
-        contentComponent: batteryDetails
-    }
-
-    Component {
-        id: batteryDetails
-        BatteryDetails {}
+    BatteryPopup {
+        id: popup
+        screen: root.QsWindow.window?.screen ?? null
     }
 }
