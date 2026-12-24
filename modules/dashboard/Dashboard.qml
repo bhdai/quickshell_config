@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.services
+import qs.modules.common.widgets
 import "dashboard_metrics.js" as Metrics
 
 /**
@@ -72,7 +73,7 @@ Scope {
             // Clicks outside the card fall through to whatever is below, which clears the focus
             // grab and closes the dashboard.
             mask: Region {
-                item: card
+                item: cardBounds
             }
 
             DashboardCard {
@@ -85,6 +86,18 @@ Scope {
                 tabs: root.tabs
                 currentTab: root.currentTab
                 onTabSelected: tab => root.currentTab = tab
+                transformOrigin: Item.Top
+            }
+
+            // Anchors ignore scale, so this keeps the card's final geometry while it animates.
+            Item {
+                id: cardBounds
+                anchors.fill: card
+            }
+
+            PopupMotion {
+                target: card
+                startScale: 0.9
             }
         }
     }

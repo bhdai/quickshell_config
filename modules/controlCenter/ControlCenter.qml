@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import qs.modules.common.widgets
 
 Scope {
     id: root
@@ -55,14 +56,26 @@ Scope {
                 anchors.margins: 10
 
                 availableHeight: parent.height - anchors.margins * 2
+                transformOrigin: Item.TopRight
             }
 
+            PopupMotion {
+                target: content
+            }
+
+            // Plain geometry rather than `item`, which PopupMotion rules out.
             mask: Region {
                 Region {
-                    item: content.topWindow
+                    x: content.x + content.topWindow.x
+                    y: content.y + content.topWindow.y
+                    width: content.topWindow.width
+                    height: content.topWindow.height
                 }
                 Region {
-                    item: content.bottomWindow.item
+                    x: content.x + content.bottomWindow.x
+                    y: content.y + content.bottomWindow.y
+                    width: content.bottomWindow.width
+                    height: content.bottomWindow.height
                 }
             }
         }

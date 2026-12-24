@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Builds the bar's battery indicator and its hover readout. The shared body declares its state
+# Builds the bar's battery indicator and the contents of its popup. The shared body declares its state
 # as required properties, so an indicator that stops supplying one fails to load.
 
 set -euo pipefail
@@ -18,10 +18,12 @@ chmod 700 "$test_dir/runtime"
 # layer-shell surfaces, which cannot be built without a Wayland session.
 ln -s "$repo_root/modules/common" "$test_dir/config/modules/common"
 ln -s "$repo_root/assets" "$test_dir/config/assets"
-for file in BatteryIndicator.qml BatteryDetails.qml; do
+for file in BatteryIndicator.qml BatteryPopupContent.qml BatteryTargetCard.qml; do
     ln -s "$repo_root/modules/bar/$file" "$test_dir/config/modules/bar/$file"
 done
-for service in Battery.qml battery_glyph.js Time.qml; do
+# The popup is a layer surface, so a stand-in with the same properties takes its place.
+ln -s "$fixture_dir/BatteryPopup.qml" "$test_dir/config/modules/bar/BatteryPopup.qml"
+for service in Battery.qml battery_glyph.js ChargeLimit.qml charge_limit.js Time.qml SystemSleep.qml SystemSleepParse.js; do
     ln -s "$repo_root/services/$service" "$test_dir/config/services/$service"
 done
 ln -s "$fixture_dir/shell.qml" "$test_dir/config/shell.qml"
@@ -48,9 +50,9 @@ if [[ -z "$width" || "$width" -le 0 ]]; then
     exit 1
 fi
 
-# The hover readout is built on demand, so nothing else would notice it failing to construct.
-details_height="$(sed -n 's/.*detailsHeight=\([0-9]*\).*/\1/p' <<<"$result")"
-if [[ -z "$details_height" || "$details_height" -le 0 ]]; then
-    echo "the hover readout laid out to nothing: $result"
+# The popup is built on demand, so nothing else would notice it failing to construct.
+popup_height="$(sed -n 's/.*popupHeight=\([0-9]*\).*/\1/p' <<<"$result")"
+if [[ -z "$popup_height" || "$popup_height" -le 0 ]]; then
+    echo "the popup laid out to nothing: $result"
     exit 1
 fi
