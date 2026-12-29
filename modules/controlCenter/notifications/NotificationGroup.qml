@@ -1,234 +1,176 @@
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
 
+/**
+ * Several notifications from one app. Collapsed, the header and the first three rows touch and
+ * read as one card. Opening it animates `split`, which parts and rounds those same surfaces.
+ */
 Item {
     id: root
-    property var group
-    property bool expanded: false
 
-    onGroupChanged: {
-        if (root.group && root.group.count <= 1)
-            root.expanded = false;
+    property var group
+    property bool popup: false
+    property bool expanded: false
+    property real corner: Appearance.rounding.large
+    property color surface: Appearance.colors.colBackgroundSurfaceContainerHigh
+    // Asks for the whole group to go.
+    signal closeRequested
+
+    readonly property int previewCount: 3
+    readonly property int innerCorner: 4
+    readonly property var notifications: root.group?.notifications ?? []
+    readonly property var latest: root.group?.latestNotification ?? null
+    readonly property int count: root.notifications.length
+
+    property real split: root.expanded ? 1 : 0
+    // The curve overshoots, which suits the heights but not the corners.
+    readonly property real progress: Math.max(0, Math.min(1, root.split))
+    Behavior on split {
+        NumberAnimation {
+            duration: 480
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Appearance.animation.expressiveDefaultSpatial
+        }
     }
 
-    width: parent?.width ?? 300
-    implicitHeight: contentColumn.implicitHeight
+    function mix(from: real, to: real, amount: real): real {
+        return from + (to - from) * amount;
+    }
 
-    ColumnLayout {
-        id: contentColumn
-        anchors.left: parent.left
-        anchors.right: parent.right
-        spacing: 4
+    implicitHeight: column.implicitHeight
 
-        Loader {
-            Layout.fillWidth: true
-            active: !root.group || root.group.count <= 1
-            visible: active
-            sourceComponent: NotificationItem {
-                notif: root.group ? root.group.latestNotification : null
+    SwipeStack {
+        id: swipeStack
+    }
+
+    HoverHandler {
+        id: hover
+    }
+
+    // Collapsed, the rows are not interactive and a click anywhere opens the group.
+    TapHandler {
+        id: tap
+        enabled: !root.expanded
+        onTapped: root.expanded = true
+    }
+
+    Column {
+        id: column
+        width: parent.width
+
+        SwipeItem {
+            id: header
+            width: parent.width
+            stack: swipeStack
+            slot: 0
+            gap: 3 * root.split
+            swipeEnabled: root.expanded
+            onDismissed: root.closeRequested()
+
+            Rectangle {
+                width: header.width
+                implicitHeight: 58
+                color: root.surface
+                topLeftRadius: root.corner
+                topRightRadius: root.corner
+                bottomLeftRadius: root.mix(root.innerCorner * root.progress, root.corner, header.lift)
+                bottomRightRadius: bottomLeftRadius
+
+                TapHandler {
+                    enabled: root.expanded
+                    onTapped: root.expanded = false
+                }
+
+                NotificationIcon {
+                    x: 14
+                    y: 12
+                    notif: root.latest
+                    morphed: tap.pressed || root.expanded
+                    showDot: !root.popup && (root.group?.isNew ?? false)
+                }
+
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 66
+                    anchors.right: controls.left
+                    anchors.rightMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: `${root.latest?.appName ?? ""}  ·  ${Notifications.relativeTime(root.latest?.time ?? 0)}`
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: Appearance.colors.colOnSurfaceVariant
+                    font.family: Appearance.font.family.main
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    font.weight: Font.Medium
+                }
+
+                Row {
+                    id: controls
+                    anchors.right: parent.right
+                    anchors.rightMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 4
+
+                    MorphButton {
+                        size: 28
+                        symbol: "close"
+                        visible: opacity > 0
+                        opacity: hover.hovered ? 1 : 0
+                        colBackground: Appearance.colors.colSurfaceContainerHighest
+                        colForeground: Appearance.colors.colOnSurface
+                        onClicked: root.closeRequested()
+
+                        Behavior on opacity {
+                            NumberAnimation { duration: 120 }
+                        }
+                    }
+                    MorphButton {
+                        size: 28
+                        text: `${root.count}`
+                        symbol: "expand_more"
+                        symbolRotation: root.expanded ? 180 : 0
+                        onClicked: root.expanded = !root.expanded
+                    }
+                }
             }
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            visible: root.group && root.group.count > 1
-            implicitHeight: groupCardColumn.implicitHeight + 10
-            radius: 8
-            color: root.expanded ? Appearance.m3colors.m3surfaceContainer : Appearance.colors.colLayer1
+        Repeater {
+            // Only the previews while collapsed, so that opening the control center does not build
+            // a card for every stored notification.
+            model: ScriptModel {
+                values: root.expanded || root.split > 0 ? root.notifications : root.notifications.slice(0, root.previewCount)
+            }
 
-            ColumnLayout {
-                id: groupCardColumn
-                anchors.fill: parent
-                anchors.margins: 5
-                spacing: 0
+            SwipeItem {
+                id: row
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 4
-                    Layout.rightMargin: 4
-                    Layout.bottomMargin: 4
+                required property var modelData
+                required property int index
+                readonly property bool last: index === root.count - 1
+                readonly property bool lastPreview: index === Math.min(root.count, root.previewCount) - 1
 
-                    Item {
-                        implicitWidth: 20
-                        implicitHeight: 20
+                width: column.width
+                stack: swipeStack
+                slot: index + 1
+                gap: last ? 0 : 3 * root.split
+                swipeEnabled: root.expanded
+                onDismissed: Notifications.discardNotifications([modelData])
 
-                        IconImage {
-                            id: groupAppIcon
-                            anchors.fill: parent
-                            source: {
-                                if (!root.group) return "";
-                                if (root.group.appIcon) {
-                                    let resolved = Quickshell.iconPath(root.group.appIcon, true);
-                                    if (resolved) return resolved;
-                                }
-                                if (root.group.latestNotification && root.group.latestNotification.appName) {
-                                    let guessed = AppSearch.guessIcon(root.group.latestNotification.appName);
-                                    if (guessed && guessed !== "image-missing" && guessed !== "application-x-executable")
-                                        return Quickshell.iconPath(guessed, true);
-                                }
-                                return "";
-                            }
-                            implicitSize: 20
-                            visible: status === Image.Ready
-                        }
-
-                        CustomIcon {
-                            anchors.fill: parent
-                            source: "software-update-urgent-symbolic.svg"
-                            width: 20
-                            height: 20
-                            visible: groupAppIcon.status !== Image.Ready
-                        }
-                    }
-
-                    Text {
-                        text: root.group ? root.group.appName : ""
-                        textFormat: Text.PlainText
-                        Layout.leftMargin: 8
-                        opacity: 0.8
-                        color: Appearance.colors.colOnLayer0
-                        font.pointSize: 10
-                    }
-
-                    Rectangle {
-                        Layout.leftMargin: 4
-                        width: Math.max(groupCountText.implicitWidth + 8, 20)
-                        height: 18
-                        radius: 9
-                        color: Appearance.m3colors.m3primary
-
-                        Text {
-                            id: groupCountText
-                            anchors.centerIn: parent
-                            text: root.group ? root.group.count : ""
-                            color: Appearance.m3colors.m3onPrimary
-                            font.pixelSize: 10
-                            font.bold: true
-                        }
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    Text {
-                        visible: !root.expanded
-                        opacity: 0.7
-                        color: Appearance.colors.colOnLayer0
-                        font.pointSize: 9
-                        text: {
-                            if (!root.group || !root.group.latestNotification) return "";
-                            const notif = root.group.latestNotification;
-                            if (!notif.time) return "";
-                            var notifTime = new Date(notif.time);
-                            var now = new Date();
-                            var diffMs = now - notifTime;
-                            var diffSecs = Math.floor(diffMs / 1000);
-                            var diffMins = Math.floor(diffSecs / 60);
-                            var diffHours = Math.floor(diffMins / 60);
-                            var diffDays = Math.floor(diffHours / 24);
-
-                            if (diffSecs < 60) return "just now";
-                            else if (diffMins < 60) return diffMins + "m ago";
-                            else if (diffHours < 24) return diffHours + "h ago";
-                            else if (diffDays === 1) return "yesterday";
-                            else if (diffDays < 7) return diffDays + "d ago";
-                            else return Qt.formatDateTime(notifTime, "MMM d");
-                        }
-                    }
-
-                    MouseArea {
-                        Layout.preferredWidth: 20
-                        Layout.preferredHeight: 20
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.expanded = !root.expanded
-
-                        CustomIcon {
-                            source: "go-down-symbolic"
-                            anchors.centerIn: parent
-                            width: 12
-                            height: 12
-                            colorize: true
-                            color: Appearance.colors.colOnLayer0
-                            rotation: root.expanded ? 180 : 0
-
-                            Behavior on rotation {
-                                NumberAnimation {
-                                    duration: 200
-                                    easing.type: Easing.OutQuad
-                                }
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        property real iconSize: 15
-                        implicitWidth: iconSize
-                        implicitHeight: iconSize
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (root.group)
-                                Notifications.discardGroup(root.group.key);
-                        }
-
-                        CustomIcon {
-                            source: "window-close-symbolic"
-                            anchors.centerIn: parent
-                            width: parent.iconSize
-                            height: parent.iconSize
-                            colorize: true
-                            color: parent.pressed ? "red" : Appearance.colors.colPowerButton
-                        }
-                    }
-                }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    visible: !root.expanded
-                    height: 1
-                    color: Appearance.colors.colOnLayer0
-                    opacity: 0.2
-                }
-
-                ColumnLayout {
-                    visible: !root.expanded
-                    spacing: 1
-
-                    Repeater {
-                        model: root.group ? root.group.notifications.slice(0, 3) : []
-
-                        NotificationItem {
-                            required property int index
-                            required property var modelData
-                            Layout.fillWidth: true
-                            notif: modelData
-                            showHeader: false
-                            compact: true
-                            opacity: index < 2 ? 1 : (root.group && root.group.count > 3 ? 0.5 : 1)
-                        }
-                    }
-                }
-
-                ColumnLayout {
-                    visible: root.expanded
-                    spacing: 4
-                    Layout.topMargin: 4
-
-                    // A Repeater builds its delegates even when the item holding them is invisible, so only
-                    // an empty model keeps a collapsed group from building a row per notification.
-                    Repeater {
-                        model: root.expanded && root.group ? root.group.notifications : []
-
-                        NotificationItem {
-                            Layout.fillWidth: true
-                            notif: modelData
-                        }
-                    }
+                NotificationCard {
+                    width: row.width
+                    notif: row.modelData
+                    showApp: false
+                    interactive: root.expanded
+                    split: root.split
+                    previewHeight: row.index >= root.previewCount ? 0 : row.lastPreview ? 36 : 22
+                    surface: root.surface
+                    topCorner: root.mix(root.innerCorner * root.progress, root.corner, row.lift)
+                    bottomCorner: root.mix(root.mix(row.lastPreview ? root.corner : 0, row.last ? root.corner : root.innerCorner, root.progress), root.corner, row.lift)
+                    onCloseRequested: row.dismiss(1)
                 }
             }
         }

@@ -181,6 +181,8 @@ Singleton {
         readonly property color colBarBackground: ColorUtils.transparentize(colLayer0Base, root.barTransparency)
 
         readonly property color colBackgroundSurfaceContainer: ColorUtils.transparentize(m3colors.m3surfaceContainer, root.backgroundTransparency)
+        // For cards directly over the wallpaper, where colLayer0 disappears against a dark one.
+        readonly property color colBackgroundSurfaceContainerHigh: ColorUtils.transparentize(m3colors.m3surfaceContainerHigh, root.backgroundTransparency)
         readonly property color colSurfaceContainerLow: root.contentTransparency > 0 ? ColorUtils.solveOverlayColor(m3colors.m3background, m3colors.m3surfaceContainerLow, 1 - root.contentTransparency) : m3colors.m3surfaceContainerLow
         readonly property color colSurfaceContainer: root.contentTransparency > 0 ? ColorUtils.solveOverlayColor(m3colors.m3surfaceContainerLow, m3colors.m3surfaceContainer, 1 - root.contentTransparency) : m3colors.m3surfaceContainer
         readonly property color colSurfaceContainerHigh: root.contentTransparency > 0 ? ColorUtils.solveOverlayColor(m3colors.m3surfaceContainer, m3colors.m3surfaceContainerHigh, 1 - root.contentTransparency) : m3colors.m3surfaceContainerHigh
@@ -225,6 +227,7 @@ Singleton {
         readonly property QtObject pixelSize: QtObject {
             readonly property int smallest: 10
             readonly property int smaller: 12
+            readonly property int smallerPlus: 13
             // Material 3 titleSmall and bodyMedium.
             readonly property int smallPlus: 14
             readonly property int small: 15
@@ -271,6 +274,7 @@ Singleton {
         // Each call site picks its own duration.
         readonly property var expressiveEffects: [0.34, 0.80, 0.34, 1.00, 1, 1] // radius / colour
         readonly property var expressiveFastSpatial: [0.42, 1.67, 0.21, 0.90, 1, 1] // width / size bounce
+        readonly property var expressiveDefaultSpatial: [0.38, 1.21, 0.22, 1.00, 1, 1] // cards and lists
 
         readonly property QtObject elementMove: QtObject {
             readonly property int duration: 200

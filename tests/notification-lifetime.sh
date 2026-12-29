@@ -24,10 +24,11 @@ link() {
         ln -s "$repo_root/$1/$name" "$test_dir/config/$1/$name"
     done
 }
-link services Notifications.qml notification_body.js notification_retention.js AppSearch.qml \
+link services Notifications.qml notification_body.js notification_retention.js \
+    notification_view.js AppSearch.qml \
     Time.qml SystemSleep.qml SystemSleepParse.js
 link modules/controlCenter notifications
-link modules/notificationPopup NotificationPopup.qml
+link modules/notificationPopup PopupCards.qml
 link modules/common Appearance.qml TooltipManager.qml functions
 mapfile -t widgets < <(ls "$repo_root/modules/common/widgets" | grep -v CliphistImage)
 link modules/common/widgets "${widgets[@]}"
@@ -55,7 +56,7 @@ HOME="$test_dir/home" XDG_CACHE_HOME="$test_dir/home/.cache" XDG_STATE_HOME="$te
     timeout 30 dbus-run-session -- qs --no-color -p "$test_dir/config" >"$log" 2>&1 ||
     fail "The notification fixture did not finish"
 
-[[ "$(grep -c 'CHECK .* ok$' "$log")" == 9 ]] || fail "A notification check failed"
+[[ "$(grep -c 'CHECK .* ok$' "$log")" == 12 ]] || fail "A notification check failed"
 ! grep -q 'GET ' "$test_dir/http.log" || fail "A notification made the shell fetch an image"
 ! grep -E 'otification' "$log" | grep -E 'TypeError|ReferenceError' || fail "The notification code raised an error"
 [[ "$(tr -d '[:space:]' <"$history")" == "[]" ]] || fail "The history file was not rewritten"

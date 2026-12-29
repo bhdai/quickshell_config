@@ -1,14 +1,12 @@
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.services
-import qs.modules.common
 
 PanelWindow {
     id: root
-    visible: Notifications.popupList.length > 0 && !Notifications.controlCenterOpen
+    visible: popups.cards.length > 0 && !Notifications.controlCenterOpen
     screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? null
 
     WlrLayershell.namespace: "quickshell-notification-popups"
@@ -22,61 +20,20 @@ PanelWindow {
 
     color: "transparent"
 
-    implicitWidth: 400
-    implicitHeight: popupListView.contentHeight + 26
+    // Fixed, because a layer surface resizes too slowly to follow the cards. The width leaves room
+    // for a card swiped to the left, and the mask lets clicks through everywhere else.
+    implicitWidth: 670
+    implicitHeight: 860
 
-    // Makes the window click-through except over the popups.
     mask: Region {
-        item: popupListView
+        item: popups
     }
 
-    ListView {
-        id: popupListView
-        anchors.fill: parent
-        anchors.margins: 13
-        spacing: 10
-
-        implicitHeight: contentHeight
-
-        // Keeps the delegates of the popups already showing when another arrives or expires.
-        model: ScriptModel {
-            values: Notifications.popupList
-        }
-        interactive: false
-
-        delegate: NotificationPopup {
-            required property var modelData
-            notif: modelData
-            width: popupListView.width
-        }
-
-        add: Transition {
-            NumberAnimation {
-                property: "opacity"
-                from: 0
-                to: 1.0
-                duration: 250
-            }
-            NumberAnimation {
-                property: "scale"
-                from: 0.9
-                to: 1.0
-                duration: 250
-            }
-        }
-        remove: Transition {
-            NumberAnimation {
-                property: "opacity"
-                from: 1.0
-                to: 0
-                duration: 250
-            }
-            NumberAnimation {
-                property: "scale"
-                from: 1.0
-                to: 0.9
-                duration: 250
-            }
-        }
+    PopupCards {
+        id: popups
+        x: parent.width - width - 13
+        y: 13
+        width: 390
+        height: implicitHeight
     }
 }
