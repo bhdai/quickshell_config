@@ -31,6 +31,11 @@ Item {
         }
     }
 
+    onVisibleChanged: {
+        if (!root.visible)
+            root.trayOverflowOpen = false;
+    }
+
     onTrayOverflowOpenChanged: {
         if (root.trayOverflowOpen) {
             focusGrab.active = true;
@@ -68,40 +73,67 @@ Item {
             }
         }
 
-        Loader {
-            id: overflowButtonLoader
-            active: TrayService.unpinnedItems.length > 0
-            visible: active
-            Layout.preferredWidth: active ? 30 : 0
-            Layout.preferredHeight: active ? 30 : 0
+        // Shown even when nothing is hidden, because the popup is also where apps are unpinned.
+        MouseArea {
+            id: overflowButton
+            implicitWidth: 30
+            implicitHeight: 30
+            hoverEnabled: true
+            onClicked: root.trayOverflowOpen = !root.trayOverflowOpen
 
-            sourceComponent: MouseArea {
-                id: overflowButton
-                implicitWidth: 30
-                implicitHeight: 30
-                hoverEnabled: true
+            Rectangle {
+                anchors.fill: parent
+                radius: root.trayOverflowOpen ? 10 : height / 2
+                color: root.trayOverflowOpen ? Appearance.colors.colSecondaryContainer : overflowButton.containsMouse ? Appearance.colors.colLayer2Hover : "transparent"
 
-                onClicked: {
-                    root.trayOverflowOpen = !root.trayOverflowOpen;
-                }
-
-                CustomIcon {
-                    anchors.centerIn: parent
-                    source: "go-down-symbolic"
-                    width: 16
-                    height: 16
-                    colorize: true
-                    color: root.trayOverflowOpen ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
-
-                    rotation: root.trayOverflowOpen ? 180 : 0
-
-                    Behavior on rotation {
-                        NumberAnimation {
-                            duration: 200
-                            easing.type: Easing.OutQuad
-                        }
+                Behavior on radius {
+                    NumberAnimation {
+                        duration: 350
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Appearance.animation.expressiveFastSpatial
                     }
                 }
+                Behavior on color {
+                    ColorAnimation {
+                        duration: 200
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Appearance.animation.expressiveEffects
+                    }
+                }
+            }
+
+            MaterialSymbol {
+                anchors.centerIn: parent
+                text: "keyboard_arrow_down"
+                iconSize: 22
+                color: root.trayOverflowOpen ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnLayer0
+                rotation: root.trayOverflowOpen ? 180 : 0
+
+                Behavior on rotation {
+                    NumberAnimation {
+                        duration: 350
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Appearance.animation.expressiveFastSpatial
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: TrayService.unpinnedNeedsAttention && !root.trayOverflowOpen
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 4
+                width: 8
+                height: 8
+                radius: 4
+                color: Appearance.colors.colError
+            }
+
+            Tooltip {
+                target: overflowButton
+                active: !root.trayOverflowOpen
+                side: Tooltip.Side.Below
+                text: TrayService.unpinnedItems.length > 0 ? `${TrayService.unpinnedItems.length} hidden` : "Edit tray"
             }
         }
     }
@@ -109,8 +141,9 @@ Item {
     SysTrayOverflowPopup {
         id: overflowPopup
         isOpen: root.trayOverflowOpen
-        anchorItem: root
+        anchorItem: overflowButton
 
+        onCloseRequested: root.trayOverflowOpen = false
         onMenuOpened: root.openMenu()
         onMenuClosed: root.closeMenu()
     }

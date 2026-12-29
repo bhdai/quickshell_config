@@ -1,44 +1,41 @@
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Services.SystemTray
-import qs.modules.bar
-import qs.modules.common
 import qs.modules.common.widgets
-import qs.services
 
 Scope {
     id: root
 
     property bool isOpen: false
+    /// The button that opens the popup, which is centred under it.
     required property Item anchorItem
 
-    readonly property var popupWindow: popupLoader.active ? popupLoader.item : null
+    readonly property var popupWindow: popupLoader.item
 
+    signal closeRequested()
     signal menuOpened()
     signal menuClosed()
 
     Loader {
         id: popupLoader
-        active: root.isOpen && TrayService.unpinnedItems.length > 0
+        active: root.isOpen
 
         sourceComponent: PanelWindow {
             id: popupPanel
-            visible: root.isOpen
 
-            exclusiveZone: 0
+            readonly property var barWindow: root.anchorItem.QsWindow.window
+            // Leaves room for PopupMotion's overshoot.
+            readonly property int inset: 8
+            // Read once: mapToItem registers no dependency, and the button does not move while the
+            // popup is open because pinned apps are added on its left.
+            property real anchorCenter: 0
+
+            screen: barWindow.screen
+            visible: true
             color: "transparent"
-
-            readonly property int itemCount: TrayService.unpinnedItems.length
-            readonly property int itemSize: 36
-            readonly property int gridSpacing: 8
-            readonly property int gridPadding: 12
-            readonly property int columns: Math.max(1, Math.ceil(Math.sqrt(itemCount)))
-            readonly property int rows: Math.ceil(itemCount / columns)
-
-            implicitWidth: columns * itemSize + (columns - 1) * gridSpacing + gridPadding * 2 + 16
-            implicitHeight: rows * itemSize + (rows - 1) * gridSpacing + gridPadding * 2 + 16
+            exclusiveZone: 0
+            implicitWidth: content.implicitWidth + inset * 2
+            implicitHeight: content.implicitHeight + inset * 2
 
             WlrLayershell.namespace: "quickshell:systray-overflow"
             WlrLayershell.layer: WlrLayer.Overlay
@@ -47,59 +44,24 @@ Scope {
                 top: true
                 right: true
             }
+            margins.right: Math.max(0, barWindow.width - anchorCenter - implicitWidth / 2)
 
-            margins {
-                top: 0
-                right: {
-                    const mapped = root.anchorItem.QsWindow?.mapFromItem(
-                        root.anchorItem,
-                        (root.anchorItem.width - popupPanel.implicitWidth) / 2, 0
-                    );
-                    if (mapped) {
-                        const screenWidth = root.anchorItem.QsWindow?.window?.width || 1920;
-                        return Math.max(10, screenWidth - mapped.x - popupPanel.implicitWidth);
-                    }
-                    return 10;
-                }
+            Component.onCompleted: anchorCenter = root.anchorItem.mapToItem(null, root.anchorItem.width / 2, 0).x
+
+            SysTrayOverflowContent {
+                id: content
+                anchors.centerIn: parent
+                transformOrigin: Item.Top
+                focus: true
+                Keys.onEscapePressed: root.closeRequested()
+
+                onCloseRequested: root.closeRequested()
+                onMenuOpened: root.menuOpened()
+                onMenuClosed: root.menuClosed()
             }
 
             PopupMotion {
-                target: popupBg
-            }
-
-            Rectangle {
-                id: popupBg
-                transformOrigin: Item.Top
-                anchors.fill: parent
-                anchors.margins: 8
-                color: Appearance.colors.colLayer0
-                radius: Appearance.rounding.small
-                border.width: 1
-                border.color: Appearance.colors.colLayer0Border
-
-                GridLayout {
-                    anchors.fill: parent
-                    anchors.margins: popupPanel.gridPadding
-                    columns: popupPanel.columns
-                    columnSpacing: popupPanel.gridSpacing
-                    rowSpacing: popupPanel.gridSpacing
-
-                    Repeater {
-                        model: SystemTray.items
-
-                        delegate: SysTrayItem {
-                            visible: !TrayService.isPinned(modelData.id)
-
-                            // The panel's implicit size is computed from itemSize, so the cells must be that
-                            // size rather than SysTrayItem's own.
-                            Layout.preferredWidth: popupPanel.itemSize
-                            Layout.preferredHeight: popupPanel.itemSize
-
-                            onMenuOpened: root.menuOpened()
-                            onMenuClosed: root.menuClosed()
-                        }
-                    }
-                }
+                target: content
             }
         }
     }
