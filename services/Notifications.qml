@@ -7,13 +7,17 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import "notification_retention.js" as Retention
 import "notification_body.js" as Body
+import "notification_view.js" as View
 
 /**
  * Adds to Quickshell.Services.Notifications:
  *  - Persistent storage, bounded by notification_retention.js
- *  - Popups with a timeout
+ *  - Popups with a timeout. A critical one stays until it is dismissed, unless its sender asked
+ *    for a timeout, and shows even while silent
+ *  - `isNew`, for what arrived since the control center was last closed
+ *  - Clearing with a few seconds to undo it
  *  - The `transient` hint: such a notification is never stored, leaves the list once its popup
- *    closes, and is dropped outright while silent
+ *    or the control center closes, and is dropped outright while silent
  */
 Singleton {
     id: root
@@ -25,7 +29,11 @@ Singleton {
                     "identifier": action.identifier,
                     "text": action.text
                 })) ?? []
+        // Without the default action, which activate() runs.
+        readonly property var buttons: actions.filter(action => action.identifier !== "default" && action.text)
+        readonly property bool hasDefaultAction: actions.some(action => action.identifier === "default")
         property bool popup: false
+        property bool isNew: false
         property string appIcon: notification?.appIcon ?? ""
         property string appName: notification?.appName ?? ""
         property string desktopEntry: notification?.desktopEntry ?? ""
@@ -34,6 +42,8 @@ Singleton {
         property string summary: notification?.summary ?? ""
         property double time
         property string urgency: notification?.urgency.toString() ?? "normal"
+        readonly property bool critical: urgency === NotificationUrgency.Critical.toString()
+        readonly property bool low: urgency === NotificationUrgency.Low.toString()
         property bool isTransient: notification?.transient ?? false
 
         property int timeout: -1
@@ -66,7 +76,7 @@ Singleton {
             target: wrapper.notification
             function onClosed(): void {
                 if (root.forget([wrapper], false))
-                    notifFileView.setText(root.stringifyList(root.list));
+                    root.save();
             }
         }
     }
@@ -75,7 +85,7 @@ Singleton {
     // and must be false when the server is what closed them. Returns whether any was still
     // listed; the caller writes the file.
     function forget(dropped: var, dismiss: bool): bool {
-        const listedIds = new Set(root.list.map(notif => notif.notificationId));
+        const listedIds = new Set([...root.list, ...root.cleared].map(notif => notif.notificationId));
         dropped = dropped.filter(notif => listedIds.has(notif.notificationId));
         if (dropped.length === 0)
             return false;
@@ -84,10 +94,11 @@ Singleton {
         // nothing left to drop.
         const droppedIds = new Set(dropped.map(notif => notif.notificationId));
         root.list = root.list.filter(notif => !droppedIds.has(notif.notificationId));
+        root.cleared = root.cleared.filter(notif => !droppedIds.has(notif.notificationId));
         for (const notif of dropped) {
             // A popup still fading out goes on showing these after the server deletes the
             // notification they are bound to, so the bindings are replaced by their values.
-            for (const name of ["actions", "appIcon", "appName", "body", "image", "summary"])
+            for (const name of ["actions", "appIcon", "appName", "body", "desktopEntry", "image", "summary", "urgency"])
                 notif[name] = notif[name];
             if (dismiss)
                 notif.notification?.dismiss();
@@ -104,6 +115,19 @@ Singleton {
 
     function previewBody(body: string): string {
         return Body.previewBody(body);
+    }
+
+    // "" when the image is only an icon, whose name unwrapImage gives.
+    function pictureSource(image: string): string {
+        return View.pictureSource(image, Quickshell.env("HOME"));
+    }
+
+    function unwrapImage(image: string): string {
+        return View.unwrapImage(image);
+    }
+
+    function relativeTime(time: double): string {
+        return View.relativeTime(time, Time.date.getTime());
     }
 
     function notifToJSON(notif) {
@@ -128,6 +152,12 @@ Singleton {
         return JSON.stringify(Retention.persistable(list).map(notif => notifToJSON(notif)), null, 2);
     }
 
+    // Cleared notifications stay in the file until undoing is no longer possible, so that a shell
+    // that stops in between has not lost them.
+    function save(): void {
+        notifFileView.setText(root.stringifyList([...root.list, ...root.cleared]));
+    }
+
     // Dismisses what it drops, so that senders hear their notifications are gone. Returns whether
     // anything was dropped; the caller writes the file.
     function prune(): bool {
@@ -139,56 +169,75 @@ Singleton {
         return true;
     }
 
-    // Also pruned on open, because otherwise only a new notification trims the history.
     onControlCenterOpenChanged: {
-        if (controlCenterOpen && prune())
-            notifFileView.setText(stringifyList(root.list));
+        if (controlCenterOpen) {
+            for (const notif of root.list)
+                notif.popup = false;
+            // Pruned here too, because otherwise only a new notification trims the history.
+            if (prune())
+                root.save();
+            return;
+        }
+        for (const notif of root.list)
+            notif.isNew = false;
+        root.forget(root.list.filter(notif => notif.isTransient), true);
     }
+
+    // For StatusIcons, which owns the control center.
+    signal controlCenterRequested(open: bool)
 
     property bool silent: false
     property bool controlCenterOpen: false
     property var filePath: `${Quickshell.env("HOME")}/.cache/notifications/notifications.json`
     property list<Notif> list: []
     property var popupList: list.filter(notif => notif.popup)
-    property bool popupInhibited: false || silent || controlCenterOpen
+    readonly property bool hasNew: list.some(notif => notif.isNew)
     property var listArray: list.map(notif => notif)
 
-    function getGroupKey(notif) {
-        if (notif.desktopEntry && notif.desktopEntry !== "")
-            return notif.desktopEntry.toLowerCase();
-        return notif.appName.toLowerCase();
+    readonly property var groupedList: View.group(root.list)
+    // Critical groups first, so that a burst of others cannot push one out of sight.
+    readonly property var popupGroups: {
+        const groups = View.group(root.popupList);
+        return [...groups.filter(group => group.critical), ...groups.filter(group => !group.critical)];
     }
 
-    property var groupedList: {
-        const groups = {};
-        const order = [];
-        for (const notif of root.list) {
-            const key = getGroupKey(notif);
-            if (!groups[key]) {
-                groups[key] = {
-                    key: key,
-                    appName: notif.appName,
-                    appIcon: notif.appIcon,
-                    notifications: [],
-                    latestNotification: notif,
-                    count: 0
-                };
-                order.push(key);
-            }
-            groups[key].notifications.push(notif);
-            groups[key].count++;
-            if (notif.time > groups[key].latestNotification.time) {
-                groups[key].latestNotification = notif;
-                groups[key].appName = notif.appName;
-                groups[key].appIcon = notif.appIcon;
-            }
-        }
-        return order.map(key => groups[key]);
+    // What clear() took off the list and can still give back.
+    property list<Notif> cleared: []
+    // The share of the undo time that is left, from 1 to 0.
+    property real undoLeft: 0
+
+    NumberAnimation {
+        id: undoWindow
+        target: root
+        property: "undoLeft"
+        from: 1
+        to: 0
+        duration: 5000
+        onFinished: root.finishClear()
     }
 
-    function discardGroup(groupKey) {
-        root.forget(root.list.filter(n => getGroupKey(n) === groupKey), true);
-        notifFileView.setText(stringifyList(root.list));
+    // Senders hear about it only when the undo time is over, so that undone notifications keep
+    // their actions.
+    function clear(notifs: var): void {
+        root.finishClear();
+        const ids = new Set(notifs.map(notif => notif.notificationId));
+        root.cleared = root.list.filter(notif => ids.has(notif.notificationId));
+        root.list = root.list.filter(notif => !ids.has(notif.notificationId));
+        undoWindow.restart();
+    }
+
+    function undoClear(): void {
+        undoWindow.stop();
+        root.undoLeft = 0;
+        root.list = [...root.list, ...root.cleared].sort((a, b) => b.time - a.time);
+        root.cleared = [];
+    }
+
+    function finishClear(): void {
+        undoWindow.stop();
+        root.undoLeft = 0;
+        if (root.forget([...root.cleared], true))
+            root.save();
     }
 
     Component {
@@ -202,7 +251,6 @@ Singleton {
     signal initDone
     signal notify(notification: var)
     signal discard(id: int)
-    signal discardAll
     signal timeout(id: var)
 
     NotificationServer {
@@ -219,7 +267,8 @@ Singleton {
         persistenceSupported: true
 
         onNotification: notification => {
-            if (notification.transient && root.silent) {
+            const critical = notification.urgency === NotificationUrgency.Critical;
+            if (notification.transient && root.silent && !critical) {
                 notification.dismiss();
                 return;
             }
@@ -227,44 +276,50 @@ Singleton {
             const newNotifObject = notifComponent.createObject(root, {
                 "notificationId": notification.id + root.idOffset,
                 "notification": notification,
-                "time": Date.now()
+                "time": Date.now(),
+                "isNew": true
             });
             root.list = [newNotifObject, ...root.list];
             root.prune();
 
-            if (!root.popupInhibited) {
-                newNotifObject.popup = true;
-                if (notification.expireTimeout != 0) {
-                    newNotifObject.timeout = notification.expireTimeout < 0 ? 5000 : notification.expireTimeout;
+            if (!root.controlCenterOpen && (!root.silent || critical)) {
+                // The app's notifications share one card, so its earlier ones start over.
+                for (const notif of root.popupList) {
+                    if (View.groupKey(notif) === View.groupKey(newNotifObject))
+                        notif.timeLeft = notif.timeout;
                 }
+                newNotifObject.popup = true;
+                if (notification.expireTimeout > 0)
+                    newNotifObject.timeout = notification.expireTimeout;
+                else if (notification.expireTimeout < 0 && !critical)
+                    newNotifObject.timeout = 5000;
             }
 
             root.notify(newNotifObject);
-            notifFileView.setText(stringifyList(root.list));
+            root.save();
         }
     }
 
     function discardNotification(id) {
         console.log("[Notifications] Discarding notification with ID: " + id);
         if (root.forget(root.list.filter(notif => notif.notificationId === id), true))
-            notifFileView.setText(stringifyList(root.list));
+            root.save();
     }
 
-    function discardAllNotifications() {
-        root.forget([...root.list], true);
-        notifFileView.setText(stringifyList(root.list));
-        root.discardAll();
+    function discardNotifications(notifs: var): void {
+        if (root.forget([...notifs], true))
+            root.save();
     }
 
-    function hideNotificationPopup(id) {
-        const index = root.list.findIndex(notif => notif.notificationId === id);
-        if (index !== -1) {
-            if (root.list[index].isTransient) {
-                root.discardNotification(id);
-                return;
-            }
-            root.list[index].popup = false;
-        }
+    // Runs the sender's default action. False when there is none, or it no longer works because
+    // the notification is from before a restart.
+    function activate(notif: var): bool {
+        if (!notif.hasDefaultAction)
+            return false;
+        notif.popup = false;
+        root.controlCenterRequested(false);
+        root.attemptInvokeAction(notif.notificationId, "default");
+        return true;
     }
 
     function timeoutNotification(id) {
@@ -348,14 +403,14 @@ Singleton {
             console.log("[Notifications] File loaded");
             root.idOffset = maxId;
             if (root.prune())
-                notifFileView.setText(stringifyList(root.list));
+                root.save();
             root.initDone();
         }
         onLoadFailed: error => {
             if (error == FileViewError.FileNotFound) {
                 console.log("[Notifications] File not found, creating new file.");
                 root.list = [];
-                notifFileView.setText(stringifyList(root.list));
+                root.save();
             } else {
                 console.log("[Notifications] Error loading file: " + error);
             }

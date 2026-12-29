@@ -14,7 +14,6 @@ ShellRoot {
 
     property var wrappers: []
     property int destroyed: 0
-    property var firstDelegate: null
 
     function report(name: string, ok: bool): void {
         console.log(`CHECK ${name} ${ok ? "ok" : "FAILED"}`);
@@ -41,28 +40,12 @@ ShellRoot {
         implicitHeight: 1200
         visible: true
 
-        ListView {
+        PopupCards {
             id: popups
             width: 400
-            height: 1200
-            model: ScriptModel {
-                values: Notifications.popupList
-            }
-            delegate: NotificationPopup {
-                required property var modelData
-                notif: modelData
-                width: 400
-            }
-            remove: Transition {
-                NumberAnimation {
-                    property: "opacity"
-                    to: 0
-                    duration: 250
-                }
-            }
         }
 
-        NotificationList {
+        NotificationPanel {
             y: 600
             width: 400
         }
@@ -82,14 +65,13 @@ ShellRoot {
                 root.send(["first", `<img src="${root.imageUrl}/plain">text`]);
                 break;
             case 1:
-                root.firstDelegate = popups.itemAtIndex(0);
                 root.wrapper("first").setPaused(true);
                 root.send([`<img src="${root.imageUrl}/summary">second`, `<im<img>g src="${root.imageUrl}/nested">`]);
                 root.send(["third", `<IMG\nSRC="${root.imageUrl}/newline">`]);
                 break;
             case 2:
                 root.report("all-received", Notifications.list.length === 3);
-                root.report("popup-delegate-survives", root.firstDelegate !== null && [0, 1, 2].some(i => popups.itemAtIndex(i) === root.firstDelegate));
+                root.report("one-card-per-app", popups.cards.length === 1 && popups.cards[0].group.count === 3);
                 Notifications.attemptInvokeAction(root.wrapper("first").notificationId, "gone");
                 Notifications.discardNotification(root.wrapper("first").notificationId);
                 break;
@@ -101,23 +83,32 @@ ShellRoot {
                 root.report("closed-by-sender", Notifications.list.length === 1);
                 const paused = root.wrapper("second");
                 paused.setPaused(true);
-                Notifications.hideNotificationPopup(paused.notificationId);
+                paused.popup = false;
+                paused.setPaused(false);
                 root.send(["fourth"]);
                 root.send(["-e", "transient"]);
                 break;
             case 5:
-                root.report("closing-a-hovered-popup-unpauses", !root.wrapper("second").internalTimer.isPaused);
+                root.report("fourth-is-new", Notifications.hasNew);
                 Notifications.timeoutNotification(root.wrapper("transient").notificationId);
                 root.report("transient-leaves", Notifications.list.length === 2);
-                Notifications.discardAllNotifications();
-                root.send(["grouped"]);
+                Notifications.clear([...Notifications.list]);
+                root.report("clear-keeps-notifications-alive", Notifications.list.length === 0 && Notifications.cleared.every(notif => notif.notification !== null));
+                Notifications.undoClear();
+                root.report("undo-restores", Notifications.list.length === 2 && Notifications.cleared.length === 0);
+                Notifications.clear([...Notifications.list]);
+                Notifications.finishClear();
+                Notifications.silent = true;
+                root.send(["-u", "normal", "quiet"]);
+                root.send(["-u", "critical", "-t", "-1", "urgent"]);
                 break;
             case 6:
-                Notifications.discardGroup("notify-send");
-                root.report("discard-group", Notifications.list.length === 0);
+                root.report("only-critical-breaks-silence", !root.wrapper("quiet").popup && root.wrapper("urgent").popup && root.wrapper("urgent").timeout === -1);
+                Notifications.discardNotifications([...Notifications.list]);
+                root.report("discard-many", Notifications.list.length === 0);
                 break;
             case 9:
-                root.report("wrappers-destroyed", root.destroyed === 6);
+                root.report("wrappers-destroyed", root.destroyed === 7);
                 Qt.quit();
                 break;
             }

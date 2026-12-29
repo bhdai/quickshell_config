@@ -30,7 +30,7 @@ ShellRoot {
         function measure(label: string): void {
             const loader = content.bottomWindow;
             const panel = loader.item;
-            console.log(`CC ${label} cardy=${Math.round(content.topWindow.y)}` + ` card=${Math.round(content.topWindow.height)} top=${Math.round(loader.y)}` + ` slot=${Math.round(loader.height)} asked=${Math.round(panel?.implicitHeight ?? -1)}` + ` max=${Math.round(content.maxPanelHeight)}` + ` notifications=${content.notificationCount}`);
+            console.log(`CC ${label} cardy=${Math.round(content.topWindow.y)}` + ` card=${Math.round(content.topWindow.height)} top=${Math.round(loader.y)}` + ` slot=${Math.round(loader.height)} asked=${Math.round(panel?.implicitHeight ?? -1)}` + ` max=${Math.round(content.maxPanelHeight)}`);
         }
 
         // The container reads its height off a Loader with no item on the first pass, so an

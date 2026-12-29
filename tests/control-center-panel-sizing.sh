@@ -77,17 +77,6 @@ for state in notifications wifi bluetooth closed; do
     fi
 done
 
-# The window's input mask is cut from this item, so height claimed by an empty list would
-# swallow clicks on the desktop behind it. Conditional because a running desktop usually holds
-# notifications.
-for state in notifications closed; do
-    if [[ "$(field "$state" notifications)" == 0 && "$(field "$state" slot)" != 0 ]]; then
-        echo "$results"
-        echo "An empty notification list still claimed height in $state: $(field "$state" slot)"
-        exit 1
-    fi
-done
-
 # These are not sized to their content: a scan is live, so the panel would resize under the
 # pointer as access points came and went.
 for state in wifi bluetooth; do

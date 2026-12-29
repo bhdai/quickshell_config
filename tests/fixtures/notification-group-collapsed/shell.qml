@@ -47,7 +47,7 @@ ShellRoot {
 
         // Duck-typed because QML adds a generated suffix to the type name.
         function isNotificationRow(item: QtObject): bool {
-            return "notif" in item && "showExpandChevron" in item && "compact" in item;
+            return "notif" in item && "previewHeight" in item;
         }
 
         function countRows(item: QtObject): int {

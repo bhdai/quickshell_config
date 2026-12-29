@@ -20,7 +20,6 @@ ColumnLayout {
 
     property int radius: 20
     property int margins: 15
-    property int notificationCount: Notifications.list.length
 
     // Everything the card leaves. A panel that needs more scrolls, because the window is a fixed
     // layer surface.
@@ -32,22 +31,29 @@ ColumnLayout {
     property alias topWindow: controlPannel
     property alias bottomWindow: contentLoader
 
-    // The content is rebuilt on every open and the Loader below has no item on the first pass, so
-    // its height first jumps from zero. The height animation stays off until that jump is over.
-    //
-    // A timer rather than Qt.callLater, which still runs before that first height lands.
-    property bool placed: false
-
-    Timer {
-        interval: 1
-        running: true
-        onTriggered: root.placed = true
-    }
-
     // "wifi", "bluetooth", "audio", or "" for the notification list. One property rather than a
     // flag per panel: swapping panels would take two writes, and the Loader would build and tear
     // down the notification list between them.
     property string openPanel: ""
+
+    // The Loader's height animates only while panels swap. On open it has no item on the first pass,
+    // and its height jumps from zero. Later the notification panel animates its own height, which a
+    // second animation would lag behind.
+    //
+    // `shownPanel` trails `openPanel` so that the flag is up before the Loader changes height.
+    property string shownPanel: ""
+    property bool swapping: false
+    onOpenPanelChanged: {
+        root.swapping = true;
+        root.shownPanel = root.openPanel;
+        swapEnd.restart();
+    }
+
+    Timer {
+        id: swapEnd
+        interval: Appearance.animation.elementMove.duration + 50
+        onTriggered: root.swapping = false
+    }
 
     Rectangle {
         id: controlPannel
@@ -151,10 +157,10 @@ ColumnLayout {
         // must be only as tall as what it holds.
         Layout.preferredHeight: item?.implicitHeight ?? 0
 
-        // The only height animation for a swap. Panels must not animate their own height as well, or
-        // the two animations compound into one sluggish move.
+        // The only height animation for a swap. The detail panels must not animate their own height as
+        // well, or the two animations compound into one sluggish move.
         Behavior on Layout.preferredHeight {
-            enabled: root.placed
+            enabled: root.swapping
             NumberAnimation {
                 duration: Appearance.animation.elementMove.duration
                 easing.type: Easing.BezierSpline
@@ -163,11 +169,11 @@ ColumnLayout {
         }
 
         sourceComponent: {
-            if (root.openPanel === "wifi")
+            if (root.shownPanel === "wifi")
                 return wifiPanelComponent;
-            if (root.openPanel === "bluetooth")
+            if (root.shownPanel === "bluetooth")
                 return bluetoothPanelComponent;
-            if (root.openPanel === "audio")
+            if (root.shownPanel === "audio")
                 return audioPanelComponent;
             return notificationPanelComponent;
         }
@@ -209,45 +215,8 @@ ColumnLayout {
     Component {
         id: notificationPanelComponent
 
-        Rectangle {
-            id: notificationsPannel
-            color: Appearance.colors.colLayer0
-            radius: root.radius
-
-            // Zero when hidden, because the window's input mask is cut from this item's geometry and an
-            // invisible strip would take clicks.
-            implicitHeight: visible ? Math.min(notifColumn.implicitHeight + root.margins * 2, root.maxPanelHeight) : 0
-
-            border.width: 1
-            border.color: Appearance.m3colors.m3outlineVariant
-            visible: root.notificationCount > 0
-
-            ColumnLayout {
-                id: notifColumn
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: root.margins
-                spacing: 5
-
-                NotificationHeader {
-                    id: notifHeader
-                }
-
-                Rectangle {
-                    id: separator
-                    implicitHeight: 1
-                    Layout.fillWidth: true
-                    color: Appearance.colors.colOnLayer0
-                    opacity: 0.3
-                }
-
-                NotificationList {
-                    id: list
-                    headerAndMarginHeight: notifHeader.implicitHeight + root.margins * 2 + separator.implicitHeight + (notifColumn.spacing * 2)
-                    maxPanelHeight: root.maxPanelHeight
-                }
-            }
+        NotificationPanel {
+            maxPanelHeight: root.maxPanelHeight
         }
     }
 

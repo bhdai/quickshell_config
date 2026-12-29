@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Widgets
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Services.UPower
 import qs.services
 import qs.modules.common.widgets
@@ -155,6 +156,15 @@ WrapperMouseArea {
                 }
             }
 
+            Rectangle {
+                visible: Notifications.hasNew && !controlCenter.isOpen
+                Layout.alignment: Qt.AlignVCenter
+                implicitWidth: 8
+                implicitHeight: 8
+                radius: 4
+                color: Appearance.colors.colPrimary
+            }
+
             RecordingIndicator {
                 Layout.alignment: Qt.AlignVCenter
             }
@@ -166,6 +176,15 @@ WrapperMouseArea {
 
         onIsOpenChanged: {
             Notifications.controlCenterOpen = isOpen;
+        }
+    }
+
+    Connections {
+        target: Notifications
+
+        // Every bar hears this, but only the one on the focused monitor may open its panel.
+        function onControlCenterRequested(open: bool): void {
+            controlCenter.isOpen = open && root.QsWindow.window?.screen?.name === Hyprland.focusedMonitor?.name;
         }
     }
 

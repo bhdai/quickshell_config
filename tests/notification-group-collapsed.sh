@@ -41,10 +41,9 @@ if [[ -z "$stored" || -z "$collapsed" || -z "$expanded" ]]; then
     exit 1
 fi
 
-# Three previews plus the single-notification row the group keeps for when it drops to one.
-if ((collapsed > 4)); then
+if ((collapsed > 3)); then
     cat "$log"
-    echo "A collapsed group of $stored built $collapsed rows; it may build at most 4"
+    echo "A collapsed group of $stored built $collapsed rows; it may build at most 3"
     exit 1
 fi
 
